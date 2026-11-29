@@ -26,9 +26,9 @@ from agent_framework_foundry_hosting import ResponsesHostServer, WorkflowTurn
 from azure.identity import DefaultAzureCredential
 from dotenv import load_dotenv
 
-# ROOT_DIR = agents/03.docs-helper-workflow; settings come from agents/.env
+# ROOT_DIR = agents/03.docs-helper-workflow; settings come from the repo-root .env
 ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]
-load_dotenv(ROOT_DIR.parent / ".env")
+load_dotenv(ROOT_DIR.parent.parent / ".env")
 
 # Contoso team conventions, read once at startup (None if the file is missing)
 NOTES_FILE = ROOT_DIR / "agent" / "knowledge" / "team_notes.md"

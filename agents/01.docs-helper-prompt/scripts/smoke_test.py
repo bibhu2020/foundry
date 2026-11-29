@@ -4,7 +4,7 @@ from azure.ai.projects import AIProjectClient
 from dotenv import load_dotenv
 
 AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]      # agents/docs-helper
-load_dotenv(AGENT_DIR.parent / ".env")
+load_dotenv(AGENT_DIR.parent.parent / ".env")
 cfg = yaml.safe_load((AGENT_DIR / "agent.yaml").read_text())
 uses_mcp = any(tool["type"] == "mcp" for tool in cfg.get("tools", []))
 

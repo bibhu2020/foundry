@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 
 ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]  
 # print(f"ROOT_DIR: {ROOT_DIR}")   
-load_dotenv(ROOT_DIR.parent / ".env")   
+load_dotenv(ROOT_DIR.parent.parent / ".env")
 
 NOTES = (ROOT_DIR / "agent" / "knowledge" / "team_notes.md").read_text() if (ROOT_DIR / "agent" / "knowledge" / "team_notes.md").exists() else None
 # print(f"NOTES: {NOTES[:100]}")  # Print the first 100 characters of NOTES for debugging

@@ -7,7 +7,7 @@ from azure.identity import DefaultAzureCredential
 ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]      # agents/docs-helper-hosted
 AGENT_DIR = ROOT_DIR / "agent"
 name=yaml.safe_load((ROOT_DIR / "agent.yaml").read_text())["name"]
-load_dotenv(ROOT_DIR.parent / ".env")
+load_dotenv(ROOT_DIR.parent.parent / ".env")
 
 
 project = AIProjectClient(

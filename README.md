@@ -45,6 +45,32 @@ azd down --purge --force
 | Re-run index/toolbox setup | `azd hooks run postprovision` |
 | Tear down | `azd down --purge --force` (`--purge` frees the `bpmfoundry` name from soft delete) |
 
+## Agent workflows
+
+After provisioning, sign in with `az login` and set `FOUNDRY_PROJECT_ENDPOINT` in the root `.env` file. The evaluation scripts use the `judge-gpt-5.4` deployment by default; set `FOUNDRY_JUDGE_MODEL_DEPLOYMENT` in `.env` to override it.
+
+Choose an agent folder:
+
+| Folder | Agent |
+|---|---|
+| `01.docs-helper-prompt` | `doc-helper` |
+| `02.docs-helper-hosted` | `docs-helper-hosted` |
+| `03.docs-helper-workflow` | `docs-helper-workflow` |
+| `04.docs-helper-langgraph` | `docs-helper-workflow-langgraph` |
+
+From the repository root, set `AGENT_DIR` to one of the folders above and run the desired command:
+
+```bash
+AGENT_DIR=agents/01.docs-helper-prompt
+
+uv run --locked python "$AGENT_DIR/scripts/register.py"
+uv run --locked python "$AGENT_DIR/scripts/smoke_test.py"
+uv run --locked python "$AGENT_DIR/scripts/evaluation.py"
+uv run --locked python "$AGENT_DIR/scripts/unregister.py"
+```
+
+Register before smoke testing or evaluating. Unregister deletes the agent from the Foundry project.
+
 ## Limits and caveats
 - **One free AI Search service and one free-tier Cosmos DB account per subscription.** Provisioning fails if either already exists in the subscription.
 - Free AI Search: 50 MB storage, 3 indexes, no SLA, no semantic ranker, no managed identity. Because it has no managed identity, the index vectorizer stores a Foundry account key. For that reason, local (key) auth stays enabled on the Foundry account.

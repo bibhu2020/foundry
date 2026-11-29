@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 
 AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]      # agents/docs-helper
-load_dotenv(AGENT_DIR.parent / ".env")                         # agents/.env (FOUNDRY_PROJECT_ENDPOINT)
+load_dotenv(AGENT_DIR.parent.parent / ".env")                  # .env (FOUNDRY_PROJECT_ENDPOINT)
 cfg = yaml.safe_load((AGENT_DIR / "agent.yaml").read_text())    
 agent_name=cfg["name"]
 description=cfg.get("description")

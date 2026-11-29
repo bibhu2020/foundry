@@ -8,14 +8,14 @@ ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]      # agents/docs-helper
 # Zip every file under agent/ (the code Foundry runs), in memory.
 AGENT_DIR = ROOT_DIR / "agent"
 # AGENT_DIR = pathlib.Path(__file__).resolve().parents[1]  / "agent"
-load_dotenv(ROOT_DIR.parent / ".env")
+load_dotenv(ROOT_DIR.parent.parent / ".env")
 cfg = yaml.safe_load((ROOT_DIR / "agent.yaml").read_text())
 
-# Generate requirements.txt from agents/pyproject.toml.
+# Generate requirements.txt from the root pyproject.toml.
 subprocess.run(
     ["uv", "export", "--quiet", "--no-dev", "--no-hashes", "--format", "requirements-txt",
      "--output-file", str(AGENT_DIR / "requirements.txt")],
-    cwd=ROOT_DIR.parent,   # agents/, where pyproject.toml and uv.lock live
+    cwd=ROOT_DIR.parent.parent,   # Repository root, where pyproject.toml and uv.lock live
     check=True,
 )
 

@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 
 # 1. Load settings, the agent name and the test cases.
 ROOT_DIR = pathlib.Path(__file__).resolve().parents[1]      # agents/docs-helper
-load_dotenv(ROOT_DIR.parent / ".env")
+load_dotenv(ROOT_DIR.parent.parent / ".env")
 cfg = yaml.safe_load((ROOT_DIR / "agent.yaml").read_text())
 agent_name=cfg["name"]
 
