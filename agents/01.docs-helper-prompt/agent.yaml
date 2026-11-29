@@ -1,0 +1,10 @@
+name: doc-helper
+description: Answers questions about Azure.
+instructions_file: prompts/system.md    # the system prompt, relative to this file
+model: gpt-5.4-mini
+tools:
+  - type: mcp
+    server_label: mslearn  # name the agent uses for this server's tools
+    server_url: https://learn.microsoft.com/api/mcp   # public, no sign-in or key needed
+    allowed_tools: [microsoft_docs_search, microsoft_docs_fetch]  # only allow these tools to be called
+    require_approval: never        # let Foundry call the tools without asking the client first

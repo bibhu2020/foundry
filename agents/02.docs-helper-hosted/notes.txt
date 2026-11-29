@@ -1,0 +1,8 @@
+curl -s -o /dev/null -w "%{http_code}" localhost:8088/readiness
+
+curl -X POST localhost:8088/responses -H "Content-Type: application/json" \
+     -d '{"input": "what is the naming covention constoso use for resource group"}'
+
+
+curl -X POST localhost:8088/responses -H "Content-Type: application/json" \
+     -d '{"input": "what is the naming covention constoso use for key vault"}'

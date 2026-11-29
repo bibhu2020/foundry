@@ -1,0 +1,9 @@
+name: docs-helper-workflow-langgraph
+description: Docs Helper as a Hosted Workflow (Agent Framework)
+runtime: python_3_13
+entry_point: [python, main.py]
+cpu: 0.5
+memory: 1Gi
+environment:
+  FOUNDRY_MODEL: gpt-5.4-mini
+  PYTHONNOUSERSITE: "1"

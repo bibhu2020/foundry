@@ -1,0 +1,8 @@
+The Instruction should have the following includes:
+
+- Role: Who the agent is. and what's your responsibility.
+
+- Style: Short and honest when not sure.
+
+- Boundry: what the agent must refuse.
+

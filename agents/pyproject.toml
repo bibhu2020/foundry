@@ -1,0 +1,40 @@
+[project]
+name = "agents"
+version = "0.1.0"
+description = "Foundry prompt agents under agents/ (bpmproject1 Foundry project)"
+requires-python = ">=3.11"
+dependencies = [
+    # Foundry project client: create/delete prompt agents and their tools, chat via the Responses API
+    "azure-ai-projects>=2.11.0,<3",
+    # Entra ID sign-in (DefaultAzureCredential uses your `az login`)
+    "azure-identity>=1.27.0,<2",
+    # Loads settings from agents/.env
+    "python-dotenv>=1.2.4,<2",
+    # Reads agents/<name>/agent.yaml
+    "pyyaml>=6,<7",
+
+    ####Additional packages needed for Hosted Agent
+    # agent-framework needed for coding the agents
+    "agent-framework-core>=1.26.0,<2",
+    # agent-framework-foundry needed for FoundryChatClient (talks to models in the Foundry project)
+    "agent-framework-foundry>=1.16.2,<2",
+    # agent-framework-foundry-hosting needed for agent hosting within the foundry
+    "agent-framework-foundry-hosting>=1.0.0b261112",
+
+    ####Additional packages needed for Workflow
+    
+
+]
+
+[dependency-groups]
+dev = [
+    "ruff>=0.8",
+]
+
+[tool.uv]
+# Application, not a library: install dependencies only, don't build this project
+package = false
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"

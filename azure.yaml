@@ -1,0 +1,16 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/Azure/azure-dev/main/schemas/v1.0/azure.yaml.json
+name: bpm-foundry
+metadata:
+  template: bpm-foundry@0.1.0
+
+infra:
+  provider: terraform
+  path: infra
+  module: main
+
+hooks:
+  postprovision:
+    shell: sh
+    run: bash ./infra/scripts/postprovision.sh
+    interactive: false
+    continueOnError: false
