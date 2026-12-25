@@ -33,6 +33,7 @@ chat = AzureAIOpenAIApiChatModel(
     max_retries=2,
     timeout=30,
     store=False,
+    reasoning_effort="low",  # understands follow-up questions better, for about half a second more
 )
 judge = AzureAIOpenAIApiChatModel(
     project_endpoint=PROJECT_ENDPOINT,

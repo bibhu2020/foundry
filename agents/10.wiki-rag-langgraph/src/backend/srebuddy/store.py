@@ -8,14 +8,20 @@ from functools import cache
 from azure.core import MatchConditions
 from azure.cosmos.exceptions import (
     CosmosAccessConditionFailedError,
+    CosmosBatchOperationError,
     CosmosResourceExistsError,
     CosmosResourceNotFoundError,
 )
 
 from srebuddy.clients import cosmos_db, credential
 from srebuddy.config import INDEX_NAME, LOCK_MINUTES
+from srebuddy.models import Turn
 
 ingestion = cosmos_db.get_container_client("srebuddy-ingestion")
+conversations = cosmos_db.get_container_client("srebuddy-conversations")
+ratings = cosmos_db.get_container_client("srebuddy-ratings")
+
+SAVE_ATTEMPTS = 3
 
 
 class RunActive(Exception):
@@ -122,6 +128,155 @@ async def save_checkpoint(source_type: str, value: str) -> None:
         "finished_at": now().isoformat(),
     }
     await ingestion.upsert_item(checkpoint)
+
+
+# --- conversations ---
+
+
+async def load_conversation(user_id: str, conversation_id: str) -> tuple[dict | None, list[Turn]]:
+    """The conversation, or None if it is new, and its turns from the oldest to the newest."""
+    # One query for everything, so that compression can't change the conversation between two reads
+    items = conversations.query_items("SELECT * FROM c", partition_key=[user_id, conversation_id])
+    conversation = None
+    turns = []
+    async for item in items:
+        if item["type"] == "conversation":
+            conversation = item
+        else:
+            turns.append(item)
+    turns.sort(key=lambda turn: turn["number"])
+    return conversation, turns
+
+
+async def read_conversation(user_id: str, conversation_id: str) -> dict | None:
+    """The conversation without its turns, or None if it is new."""
+    try:
+        return await conversations.read_item("conversation", partition_key=[user_id, conversation_id])
+    except CosmosResourceNotFoundError:
+        return None
+
+
+def make_conversation(user_id: str, conversation_id: str, first_question: str) -> dict:
+    """A new conversation without turns."""
+    return {
+        "id": "conversation",
+        "type": "conversation",
+        "user_id": user_id,
+        "conversation_id": conversation_id,
+        "title": first_question[:80],
+        "started_at": now().isoformat(),
+        "last_used_at": now().isoformat(),
+        "turn_count": 0,
+        "counts": {},
+        "summary": "",
+    }
+
+
+def count_turn(conversation: dict, turn: Turn) -> None:
+    """Update the numbers that the conversation keeps about its turns."""
+    conversation["turn_count"] += 1
+    conversation["last_used_at"] = now().isoformat()
+    by_version = conversation["counts"].setdefault(turn["outcome"], {})
+    by_version[turn["code_version"]] = by_version.get(turn["code_version"], 0) + 1
+
+
+async def save_turn(user_id: str, conversation_id: str, turn: Turn) -> None:
+    """Save a turn together with its conversation: both or neither."""
+    for attempt in range(1, SAVE_ATTEMPTS + 1):
+        conversation = await read_conversation(user_id, conversation_id)
+        if conversation:
+            options = {"if_match_etag": conversation["_etag"]}
+            count_turn(conversation, turn)
+            save_conversation = ("replace", ("conversation", conversation), options)
+        else:
+            conversation = make_conversation(user_id, conversation_id, turn["question"])
+            count_turn(conversation, turn)
+            save_conversation = ("create", (conversation,))
+
+        item = {
+            **turn,
+            "user_id": user_id,
+            "conversation_id": conversation_id,
+            "number": conversation["turn_count"],
+        }
+        try:
+            await conversations.execute_item_batch(
+                [("create", (item,)), save_conversation], partition_key=[user_id, conversation_id]
+            )
+            return
+        except CosmosBatchOperationError as error:
+            another_tab_was_faster = error.status_code in (409, 412)
+            if not another_tab_was_faster or attempt == SAVE_ATTEMPTS:
+                raise
+
+
+async def save_summary(user_id: str, conversation: dict, summary: str, covered_turn_ids: list[str]) -> bool:
+    """Save the summary and delete the turns it covers: both or neither. False if the conversation has changed."""
+    updated = {**conversation, "summary": summary}
+    operations = [("replace", ("conversation", updated), {"if_match_etag": conversation["_etag"]})]
+    for turn_id in covered_turn_ids:
+        operations.append(("delete", (turn_id,)))
+    try:
+        await conversations.execute_item_batch(operations, partition_key=[user_id, conversation["conversation_id"]])
+    except CosmosBatchOperationError as error:
+        if error.status_code in (404, 412):
+            return False
+        raise
+    return True
+
+
+async def list_conversations(user_id: str) -> list[dict]:
+    """The 100 conversations that this user used last, newest first."""
+    items = conversations.query_items(
+        "SELECT c.conversation_id, c.title, c.last_used_at FROM c WHERE c.type = 'conversation'",
+        partition_key=[user_id],  # the first part of the key only: all items of this user
+    )
+    found = [item async for item in items]
+    found.sort(key=lambda item: item["last_used_at"], reverse=True)
+    return found[:100]
+
+
+# --- ratings ---
+
+
+async def read_turn(user_id: str, answer_id: str) -> Turn | None:
+    """One turn of this user, whatever conversation it is in."""
+    items = conversations.query_items(
+        "SELECT * FROM c WHERE c.type = 'turn' AND c.id = @id",
+        parameters=[{"name": "@id", "value": answer_id}],
+        partition_key=[user_id],
+    )
+    async for item in items:
+        return item
+    return None
+
+
+async def save_rating(user_id: str, answer_id: str, stars: int) -> bool:
+    """Save or replace the rating of an answer. False if the answer can't be rated."""
+    try:
+        rating = await ratings.read_item(answer_id, partition_key=user_id)
+    except CosmosResourceNotFoundError:
+        turn = await read_turn(user_id, answer_id)
+        if not turn or turn["outcome"] == "needs_details":
+            return False
+        # A copy, because the turn is deleted when the conversation is compressed
+        rating = {"id": answer_id, "user_id": user_id}
+        for name in ("conversation_id", "question", "answer", "outcome", "sources", "code_version"):
+            rating[name] = turn[name]
+    rating["stars"] = stars
+    rating["rated_at"] = now().isoformat()
+    await ratings.upsert_item(rating)
+    return True
+
+
+async def read_ratings(user_id: str, answer_ids: list[str]) -> dict[str, int]:
+    """The stars that this user gave to these answers. Answers without a rating are left out."""
+    items = ratings.query_items(
+        "SELECT c.id, c.stars FROM c WHERE ARRAY_CONTAINS(@ids, c.id)",
+        parameters=[{"name": "@ids", "value": answer_ids}],
+        partition_key=user_id,
+    )
+    return {item["id"]: item["stars"] async for item in items}
 
 
 # --- user ---

@@ -307,6 +307,8 @@ The graph has no LangGraph checkpointer. It never pauses halfway, so the only th
 | `save_turn` | No | Saves the question and answer. The answer is then shown |
 | `compress` | Yes, when needed | Shortens a long conversation, after the answer is shown (see below) |
 
+The chat model uses "low" reasoning. In a trial on 25 December 2026, the first search found the right documents in 54 of 54 tries with it and in 52 of 54 without, and an answer took about half a second longer.
+
 `understand` and `answer` return structured output, so the graph never has to interpret free text to choose its next step. Only `publish` adds to `messages`, so an unchecked draft can't reach the user.
 
 A normal question needs two chat calls, and a clarifying question needs one. The worst case is five. Compression adds one call about every five turns, but the user doesn't wait for it.
@@ -323,7 +325,8 @@ A normal question needs two chat calls, and a clarifying question needs one. The
 
 Prompt rules:
 
-- If unsure, search.
+- If unsure, search. A clear task or question is never too vague, even if it names no application.
+- Replace words such as "it" or "the first problem" with what they stand for, so that the search finds the right documents.
 - Ask one short question, for the most useful missing details: the application, the error message or symptom, or what changed recently.
 - Never ask for something the user has already said.
 - Don't answer, and don't suggest causes, fixes or commands.
@@ -374,7 +377,7 @@ Prompt rules:
 |---|---|
 | Every citation number matches a retrieved chunk | Write again |
 | Every step and cause has a citation | Write again |
-| Every line of every command and code block appears in a cited passage that isn't an image description. Whole lines are compared, because a shortened command can be dangerous. Only spaces at the start and end of a line are ignored | Write again |
+| Every line of every command and code block appears in a cited passage that isn't an image description. Whole lines are compared, because a shortened command can be dangerous. Only spaces at the start and end of a line are ignored. A whole table cell, a whole text in backticks and a whole text in bold, such as the name of a button, count as lines too | Write again |
 | An answer that uses an outdated document says that it is outdated | Write again |
 
 If the second draft still fails, SREBuddy returns the links with a short note instead of the answer. These checks prove that a command was copied correctly, not that it suits the situation. The evaluation measures that.
