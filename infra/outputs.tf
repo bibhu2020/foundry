@@ -57,14 +57,6 @@ output "AZURE_SEARCH_CONNECTION_NAME" {
   value = azapi_resource.search_connection.name
 }
 
-output "AZURE_SEARCH_INDEX_NAME" {
-  value = var.search_index_name
-}
-
-output "AZURE_AI_TOOLBOX_NAME" {
-  value = var.toolbox_name
-}
-
 # ---------- Cosmos DB ----------
 output "AZURE_COSMOS_ACCOUNT_NAME" {
   value = azurerm_cosmosdb_account.cosmos.name

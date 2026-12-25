@@ -31,9 +31,9 @@ resource "random_string" "token" {
 
 # azd discovers the resource group via the azd-env-name tag (and the AZURE_RESOURCE_GROUP output)
 resource "azurerm_resource_group" "rg" {
-  name     = "rg-${var.environment_name}"
+  name     = "foundry-${var.environment_name}"
   location = var.location
-  tags     = merge(local.tags, { "true-name" = "rg-${var.environment_name}" })
+  tags     = merge(local.tags, { "true-name" = "foundry-${var.environment_name}" })
 }
 
 # =====================================================================
@@ -57,6 +57,9 @@ resource "azapi_resource" "foundry" {
       allowProjectManagement = true
       customSubDomainName    = var.foundry_name
       publicNetworkAccess    = "Enabled"
+      # No `restore = true`: restoring a soft-deleted account brings back stale
+      # Agent Service state ("Project not found"). foundry_soft_delete_guard purges
+      # any soft-deleted account with this name instead, so creation is always fresh.
       # Keys stay enabled: the free AI Search tier has no managed identity, so the
       # index vectorizer calls the embedding deployment with an account key.
       disableLocalAuth = false
@@ -64,6 +67,36 @@ resource "azapi_resource" "foundry" {
   }
 
   response_export_values = ["properties.endpoint"]
+
+  # The guard is created before the account and destroyed after it, so its
+  # destroy-time purge runs once the account is gone.
+  depends_on = [terraform_data.foundry_soft_delete_guard]
+}
+
+# Purges a soft-deleted account with the same name (any resource group) before the
+# account is created, and purges this account right after it is destroyed. Without
+# this, `terraform destroy` / `azd down` leaves the name reserved for up to 48 hours,
+# and recreating it means either failing or restoring the old, broken account.
+# Its inputs come from variables only, so it does not depend on the account itself.
+resource "terraform_data" "foundry_soft_delete_guard" {
+  # Re-run the create-time check whenever the account name or location changes.
+  triggers_replace = [var.subscription_id, var.location, var.foundry_name]
+
+  input = {
+    subscription_id = var.subscription_id
+    location        = var.location
+    name            = var.foundry_name
+    script          = "${path.module}/scripts/foundry_guard.sh"
+  }
+
+  provisioner "local-exec" {
+    command = "bash '${self.input.script}' purge-deleted '${self.input.subscription_id}' '${self.input.location}' '${self.input.name}' 0"
+  }
+
+  provisioner "local-exec" {
+    when    = destroy
+    command = "bash '${self.input.script}' purge-deleted '${self.input.subscription_id}' '${self.input.location}' '${self.input.name}' 180"
+  }
 }
 
 resource "azapi_resource" "project" {
@@ -284,4 +317,22 @@ resource "azurerm_cosmosdb_sql_role_assignment" "user_cosmos" {
   role_definition_id  = local.cosmos_data_contributor
   principal_id        = local.user_principal_id
   scope               = azurerm_cosmosdb_account.cosmos.id
+}
+
+# =====================================================================
+# Readiness: fail the provision if the project's Agent Service never comes up,
+# rather than discovering it later as "Project not found" in the agent scripts.
+# Runs again whenever the account or project is replaced.
+# =====================================================================
+resource "terraform_data" "agent_service_ready" {
+  triggers_replace = [azapi_resource.foundry.id, azapi_resource.project.id]
+
+  provisioner "local-exec" {
+    command = "bash '${path.module}/scripts/foundry_guard.sh' wait-agents '${local.project_endpoint}' 900"
+  }
+
+  depends_on = [
+    azapi_resource.embedding_deployment,
+    azurerm_role_assignment.user_foundry_owner,
+  ]
 }

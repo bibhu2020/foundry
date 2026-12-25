@@ -10,6 +10,8 @@ load_dotenv(ROOT_DIR.parent.parent / ".env")
 cfg = yaml.safe_load((ROOT_DIR / "agent.yaml").read_text())
 agent_name=cfg["name"]
 
+print("Project Name: ", os.environ["FOUNDRY_PROJECT_ENDPOINT"])
+
 project = AIProjectClient(credential=DefaultAzureCredential(),
     endpoint=os.environ["FOUNDRY_PROJECT_ENDPOINT"])
 

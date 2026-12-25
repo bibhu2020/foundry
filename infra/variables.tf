@@ -21,13 +21,13 @@ variable "subscription_id" {
 variable "foundry_name" {
   description = "Foundry (AIServices) account name. It is also the custom subdomain, so it must be globally unique."
   type        = string
-  default     = "bpmfoundry"
+  default     = "bmfoundrydev"
 }
 
 variable "project_name" {
   description = "Foundry project name."
   type        = string
-  default     = "bpmproject1"
+  default     = "bmproject1"
 }
 
 variable "chat_model" {
@@ -84,19 +84,6 @@ variable "embedding_model" {
     capacity        = 50
     dimensions      = 3072
   }
-}
-
-# ---------- AI Search ----------
-variable "search_index_name" {
-  description = "Index the post-provision hook creates; the toolbox tool points at it."
-  type        = string
-  default     = "bpm-docs"
-}
-
-variable "toolbox_name" {
-  description = "Foundry toolbox (project-level tool collection) that exposes the AI Search index."
-  type        = string
-  default     = "bpm-search-tools"
 }
 
 # ---------- Cosmos DB ----------

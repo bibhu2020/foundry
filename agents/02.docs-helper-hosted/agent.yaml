@@ -5,5 +5,5 @@ entry_point: [python, main.py]
 cpu: 0.5
 memory: 1Gi
 environment:
-  FOUNDRY_MODEL: gpt-5.4-mini
+  FOUNDRY_CHAT_MODEL_DEPLOYMENT: gpt-5.4-mini
   PYTHONNOUSERSITE: "1"
