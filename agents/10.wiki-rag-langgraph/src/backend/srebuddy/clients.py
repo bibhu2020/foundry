@@ -35,6 +35,15 @@ chat = AzureAIOpenAIApiChatModel(
     store=False,
     reasoning_effort="low",  # understands follow-up questions better, for about half a second more
 )
+image_chat = AzureAIOpenAIApiChatModel(
+    project_endpoint=PROJECT_ENDPOINT,
+    credential=credential,
+    model=CHAT_MODEL,
+    max_retries=2,
+    timeout=60,
+    store=False,
+    reasoning_effort="medium",  # with "low" it sometimes reads an arrow in a diagram the wrong way
+)
 judge = AzureAIOpenAIApiChatModel(
     project_endpoint=PROJECT_ENDPOINT,
     credential=credential,

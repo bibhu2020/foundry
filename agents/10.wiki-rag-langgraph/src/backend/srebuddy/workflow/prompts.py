@@ -38,7 +38,7 @@ If you are unsure, choose search. A missing application name alone is never a re
 For search:
 - query: write the full question, so that it makes sense without the conversation. Replace words such as "it", "that service" or "the first problem" with what they stand for. Keep names and error messages exactly.
 - If the last SREBuddy message asked for details, combine the earlier question with the engineer's reply.
-- applications: those the question is about. A follow-up keeps the application of the conversation unless the engineer changes it. Leave empty if none is clear.
+- applications: only those that the engineer names, or that the conversation is already about. A follow-up keeps the application of the conversation unless the engineer changes it. Never guess one from the topic: leave this empty instead, and the search covers all applications.
 - exact_terms: error text, codes, ports, and names of settings, exactly as written. Leave out ordinary words and application names.
 - include_inactive: true only if the engineer asks for old, outdated or replaced guidance.
 
