@@ -1,0 +1,11 @@
+{"id": "I01", "change": "add", "file": "wiki/stockadvisor/live-log-not-updating.md", "expected": "Its chunks appear in the index"}
+{"id": "I02", "change": "unchanged", "file": "wiki/stockadvisor/live-log-not-updating.md", "expected": "Nothing is embedded or uploaded again"}
+{"id": "I03", "change": "edit", "file": "wiki/northwind/circuit-open.md", "find": "| Waits before trying again | 5 seconds |", "replace": "| Waits before trying again | 7 seconds |", "expected": "The index holds '7 seconds' and no longer holds '5 seconds' for this document"}
+{"id": "I04", "change": "shorten", "file": "wiki/general/rollback-a-release-sop.md", "keep_until": "## Do not", "expected": "Text after the cut is gone from the index, and no leftover chunks remain"}
+{"id": "I05", "change": "rename", "file": "wiki/meridian/login-401.md", "to": "wiki/meridian/sign-in-401.md", "expected": "Found under the new path only. Doesn't count as a deletion"}
+{"id": "I06", "change": "delete", "file": "wiki/northwind/weather-api-timeouts.md", "expected": "All its chunks are gone"}
+{"id": "I07", "change": "edit", "file": "wiki/general/llm-provider-outage.md", "find": "status: Current", "replace": "status: Deprecated", "expected": "All its chunks have is_active = false"}
+{"id": "I08", "change": "replace_image", "file": "wiki/northwind/circuit-breaker-states.png", "with_file": "wiki/stockadvisor/agent-schedule.png", "expected": "The description is of the new image; the old one is gone"}
+{"id": "I09", "change": "placeholder", "file": "wiki/general/restart-a-space-sop.md", "expected": "Indexed: 'Bearer $HF_TOKEN' is a variable, not a secret"}
+{"id": "I10", "change": "insert_fake_secret", "file": "wiki/jobsearch/google-sign-in-fails.md", "expected": "The document is blocked, its older version is removed, and its path is reported without the value"}
+{"id": "I11", "change": "delete_many", "share": "more than 20%", "expected": "The run stops, changes nothing, and asks for confirmation"}

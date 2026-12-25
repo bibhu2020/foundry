@@ -252,6 +252,39 @@ resource "azurerm_cosmosdb_sql_container" "chat_history" {
   default_ttl           = var.cosmos_chat_history_ttl_seconds
 }
 
+# SREBuddy (agents/10.wiki-rag-langgraph). They share the database's throughput.
+# Partition keys can't be changed later without recreating the container.
+resource "azurerm_cosmosdb_sql_container" "srebuddy_ingestion" {
+  name                  = "srebuddy-ingestion"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/source_type"]
+  partition_key_version = 2
+  # No default_ttl: the ingestion state never expires
+}
+
+resource "azurerm_cosmosdb_sql_container" "srebuddy_conversations" {
+  name                  = "srebuddy-conversations"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_kind    = "MultiHash"
+  partition_key_paths   = ["/user_id", "/conversation_id"]
+  partition_key_version = 2
+  default_ttl           = 2592000 # 30 days after the last change
+}
+
+resource "azurerm_cosmosdb_sql_container" "srebuddy_ratings" {
+  name                  = "srebuddy-ratings"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/user_id"]
+  partition_key_version = 2
+  default_ttl           = 2592000 # 30 days after the last change
+}
+
 # =====================================================================
 # RBAC
 # =====================================================================
