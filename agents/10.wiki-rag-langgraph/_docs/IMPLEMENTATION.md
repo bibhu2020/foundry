@@ -53,7 +53,7 @@ The code blocks are **pseudocode**: names, order and rules are meant exactly, sy
         ask.py            ask one question from the command line
         api.py            FastAPI
       evals/              ingestion.py, retrieval.py, answers.py, report.py, ratings.py
-      tests/
+      tests/                test files, and fakes.py with stand-ins for Azure
     frontend/
       package.json        express, marked, dompurify
       server.js
@@ -470,8 +470,8 @@ async def run(source_type, folder, confirm_deletions=False, rebuild=False) -> Re
         changes = list_changes(folder, source_type, {} if rebuild else known)
         add an upsert for each known document with state "failed" or "pending" that isn't in the list
 
-        if rebuild: gone = document IDs in the index for this source that have no file
-        else:       gone = the "delete" changes
+        gone = known documents without a file that are in the index
+        if rebuild: gone += document IDs in the index with neither a file nor a saved state; they are deleted too
         moved = those in gone whose hash equals the hash of a new file
         if not confirm_deletions and len(gone - moved) > MAX_DELETE_SHARE * number of indexed documents:
             stop with the list of paths and "Check them, then run again with --confirm-deletions"
@@ -522,7 +522,7 @@ async def extract(content, change) -> Document:
 
 | Format | How |
 |---|---|
-| Markdown | `python-frontmatter` for the metadata. Split at `#` headings, but not inside code blocks |
+| Markdown | `python-frontmatter` for the metadata. Split at `#` headings, but not inside code blocks. The first `#` heading is the title, so it isn't repeated in the heading paths |
 | Word | `Document.iter_inner_content()` gives paragraphs and tables in order. Heading styles start sections. List styles become `1.` or `-` |
 | PowerPoint | One section per slide, with its title as the heading. Text in shape order, then tables, then notes |
 | PDF | One section per page. `pdfplumber` for tables and for the text outside them. A page without text is drawn with `pypdfium2` and described as an image |
@@ -573,8 +573,9 @@ def split(document) -> list[Chunk]:
        Join neighbouring short sections, but never a generated one with a normal one.
     3. A block over CHUNK_MAX_TOKENS is cut: a table between rows, repeating its header;
        a list between items; a code block between lines, with its fence marks repeated;
-       other text with RecursiveCharacterTextSplitter.
-    4. Keep a command together with the sentence before it.
+       other text with RecursiveCharacterTextSplitter. Keep 10 tokens to spare, because joined
+       texts can need slightly more tokens than their parts.
+    4. Keep a command together with the sentence before it, if both fit into CHUNK_TARGET_TOKENS.
     5. Start each chunk's content with "<title> (<application>)\n<heading>\n\n".
     is_active = status not in INACTIVE_STATUSES
 ```
@@ -975,6 +976,7 @@ copy the files named in ingestion_cases.jsonl to a temporary folder
 run the pipeline with source_type "check"          # its own lock, state and index entries; allowed on any branch
 for each case, in order:
     make the change; run the pipeline; read the index entries for "check"; compare with `expected`
+    # Wait 2 seconds after each run: just after an upload, searches switch between the old and the new version
     # New entries can take a few seconds to show up: try for up to 30 seconds
 finally: delete all index entries and state items for "check"
 ```
