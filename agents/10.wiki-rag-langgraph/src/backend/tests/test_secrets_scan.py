@@ -1,10 +1,14 @@
 """Tests for the password scan. All secrets are made up at run time, so that none is stored here."""
 
+import asyncio
 import random
 import string
 
 import pytest
 from srebuddy.config import DATA_DIR, SOURCES
+from srebuddy.ingest import extract
+from srebuddy.ingest.folder import fetch, list_changes
+from srebuddy.ingest.pipeline import find_secret_kinds
 from srebuddy.secrets_scan import find_secrets, remove_secrets
 
 
@@ -74,10 +78,13 @@ def test_overlapping_matches_count_once():
     assert remove_secrets(f"token={first} and {second}") == ("token=[removed] and [removed]", 2)
 
 
-def test_no_sample_document_has_a_secret():
-    files = []
+def test_no_sample_document_has_a_secret(monkeypatch):
+    async def describe(image):
+        return "an image"
+
+    monkeypatch.setattr(extract, "describe", describe)
     for source in SOURCES:
-        files.extend((DATA_DIR / source).rglob("*.md"))
-    assert len(files) == 44
-    for file in files:
-        assert find_secrets(file.read_text()) == [], file.name
+        folder = DATA_DIR / source
+        for change in list_changes(folder, source, {}):
+            document = asyncio.run(extract.extract(fetch(folder, change), change))
+            assert find_secret_kinds(document) == "", change.path

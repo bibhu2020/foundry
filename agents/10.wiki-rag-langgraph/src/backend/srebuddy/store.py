@@ -130,6 +130,23 @@ async def save_checkpoint(source_type: str, value: str) -> None:
     await ingestion.upsert_item(checkpoint)
 
 
+# --- ingestion: image descriptions ---
+
+
+async def read_image(image_hash: str) -> str:
+    """The saved description of an image, or "" if there is none."""
+    try:
+        item = await ingestion.read_item(f"image-{image_hash}", partition_key="image")
+    except CosmosResourceNotFoundError:
+        return ""
+    return item["description"]
+
+
+async def save_image(image_hash: str, description: str) -> None:
+    """Remember the description of an image, so that it is paid for only once."""
+    await ingestion.upsert_item({"id": f"image-{image_hash}", "source_type": "image", "description": description})
+
+
 # --- conversations ---
 
 

@@ -3,7 +3,7 @@
 import asyncio
 
 from srebuddy.config import CHUNK_MAX_TOKENS, DATA_DIR, SOURCES, count_tokens
-from srebuddy.ingest.extract import extract
+from srebuddy.ingest import extract
 from srebuddy.ingest.folder import fetch, list_changes
 from srebuddy.ingest.split import split
 from srebuddy.models import Change, Chunk, Document, Section
@@ -124,11 +124,15 @@ def test_one_very_long_paragraph_is_cut():
     assert len(split_text(SENTENCE * 400)) > 1
 
 
-def test_all_samples_stay_within_the_limit():
+def test_all_samples_stay_within_the_limit(monkeypatch):
+    async def describe(image):
+        return SENTENCE * 100  # a long description
+
+    monkeypatch.setattr(extract, "describe", describe)
     for source in SOURCES:
         folder = DATA_DIR / source
         for change in list_changes(folder, source, {}):
-            document = asyncio.run(extract(fetch(folder, change), change))
+            document = asyncio.run(extract.extract(fetch(folder, change), change))
             chunks = split(document, change, source)
             assert chunks
             for chunk in chunks:

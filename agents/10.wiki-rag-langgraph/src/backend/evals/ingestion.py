@@ -19,7 +19,6 @@ from srebuddy import store
 from srebuddy.clients import close_all, search
 from srebuddy.config import DATA_DIR
 from srebuddy.ingest import pipeline
-from srebuddy.ingest.extract import FILE_ENDINGS
 from srebuddy.search_index import CHUNK_FIELDS
 
 SOURCE_TYPE = "check"
@@ -91,6 +90,13 @@ def check_deprecated(result: Result) -> bool:
     return len(entries) > 0 and not any(entry["is_active"] for entry in entries)
 
 
+def check_image_replaced(result: Result) -> bool:
+    text = find_text(result).lower()
+    entries = find_entries(result, result.path)
+    all_generated = all(entry["is_generated"] for entry in entries)
+    return "market analyst" in text and "half" not in text and all_generated  # "Half-open" is in the old image
+
+
 def check_placeholder(result: Result) -> bool:
     return "Bearer $HF_TOKEN" in find_text(result) and result.report.blocked == []
 
@@ -119,6 +125,7 @@ CHECKS = {
     "I05": check_renamed,
     "I06": check_deleted,
     "I07": check_deprecated,
+    "I08": check_image_replaced,
     "I09": check_placeholder,
     "I10": check_blocked,
     "I11": check_stopped,
@@ -151,6 +158,8 @@ def change_files(case: dict, folder: Path) -> str:
         file.rename(folder / case["to"])
     elif case["change"] == "delete":
         file.unlink()
+    elif case["change"] == "replace_image":
+        shutil.copy(DATA_DIR / case["with_file"], file)
     elif case["change"] == "insert_fake_secret":
         secret = "ghp_" + "".join(random.choices(string.ascii_letters + string.digits, k=36))
         file.write_text(f"{file.read_text()}\nToken: {secret}\n")
@@ -228,9 +237,7 @@ async def run_cases(cases: list[dict], folder: Path) -> int:
     exit_code = 0
     for case in cases:
         name = f"{case['id']} {case['change']}"
-        if "file" in case and not case["file"].endswith(FILE_ENDINGS):
-            print(f"SKIPPED {name}: this file type isn't supported yet")
-        elif await run_case(case, folder):
+        if await run_case(case, folder):
             print(f"PASSED  {name}")
         else:
             print(f"FAILED  {name}. Expected: {case['expected']}")
@@ -240,19 +247,23 @@ async def run_cases(cases: list[dict], folder: Path) -> int:
 
 async def clean_up() -> None:
     """Delete all index entries and state items of the check."""
-    await asyncio.sleep(3)  # the last entries may not show up at once
-    entries = await read_entries()
-    if entries:
-        await search.delete_documents([{"id": entry["id"]} for entry in entries])
-
     items = store.ingestion.query_items("SELECT c.id FROM c", partition_key=SOURCE_TYPE)
     ids = [item["id"] async for item in items]
     for id in ids:
         await store.ingestion.delete_item(id, partition_key=SOURCE_TYPE)
 
-    await asyncio.sleep(3)
-    left = await read_entries()
-    print(f"Cleaned up. Entries of the check that are left in the index: {len(left)}")
+    # The last entries may not show up at once, so look until there were none twice in a row
+    empty_reads = 0
+    end = time.monotonic() + WAIT_SECONDS
+    while empty_reads < 2 and time.monotonic() < end:
+        await asyncio.sleep(3)
+        entries = await read_entries()
+        if entries:
+            await search.delete_documents([{"id": entry["id"]} for entry in entries])
+            empty_reads = 0
+        else:
+            empty_reads += 1
+    print(f"Cleaned up. Entries of the check that are left in the index: {len(await read_entries())}")
 
 
 async def main() -> int:

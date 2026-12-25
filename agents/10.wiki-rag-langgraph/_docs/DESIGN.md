@@ -194,9 +194,11 @@ A full rebuild can be run on demand, for example after changing how documents ar
 | PDF | `pdfplumber`, text and tables by page. A page with no text is treated as an image |
 | PNG, JPG, and images inside documents | The chat model writes a description and copies out all visible text, numbers and labels |
 
-Image descriptions are saved with the chunk and marked as generated, so the answer can say "according to the diagram". Commands are never taken from them (section 5). Identical images are described once: the description is stored with the ingestion state under the image's hash. Check the descriptions by hand.
+Image descriptions are saved with the chunk and marked as generated, so the answer can say "according to the diagram". Commands are never taken from them (section 5). Identical images are described once: the description is stored with the ingestion state under the image's hash, unless it contains a password or key. Check the descriptions by hand.
 
 A model can invent values when it reads a chart. In a trial on the 13 sample images, a prompt that asked for every point produced daily figures that aren't on the availability chart, including one for 31 November. The prompt must ask only for printed values, plus the highest, the lowest and any clear outliers. With that wording, the chart's worst days came out correctly.
+
+A model can also read an arrow the wrong way. With "low" reasoning, one connection in the Northwind diagram was wrong in 3 of 6 tries on 25 December 2026. So the prompt says how to follow an arrow, and image descriptions use "medium" reasoning. With both, all 42 tries on two diagrams were right.
 
 ### Splitting
 
@@ -326,6 +328,7 @@ A normal question needs two chat calls, and a clarifying question needs one. The
 Prompt rules:
 
 - If unsure, search. A clear task or question is never too vague, even if it names no application.
+- Never guess an application from the topic. A wrong guess would hide the right document, so without a name the search covers all applications.
 - Replace words such as "it" or "the first problem" with what they stand for, so that the search finds the right documents.
 - Ask one short question, for the most useful missing details: the application, the error message or symptom, or what changed recently.
 - Never ask for something the user has already said.

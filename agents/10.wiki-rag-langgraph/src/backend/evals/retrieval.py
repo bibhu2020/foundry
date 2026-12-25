@@ -7,11 +7,9 @@ It reads the shared index, and saves nothing.
 import asyncio
 import json
 import sys
-from pathlib import PurePosixPath
 
 from srebuddy.clients import close_all
 from srebuddy.config import DATA_DIR
-from srebuddy.ingest.extract import FILE_ENDINGS
 from srebuddy.models import Turn
 from srebuddy.workflow import graph
 from srebuddy.workflow.compress import divide, summarize
@@ -26,12 +24,6 @@ def read_questions() -> list[dict]:
     lines = (DATA_DIR / "_eval" / "questions.jsonl").read_text().splitlines()
     questions = [json.loads(line) for line in lines]
     return [question for question in questions if question["kind"] == "answerable"]
-
-
-def can_be_found(question: dict) -> bool:
-    """Whether all sources have a file type that ingestion supports already."""
-    endings = [PurePosixPath(path).suffix for path in question["sources"]]
-    return all(ending in FILE_ENDINGS for ending in endings)
 
 
 def make_turn(question: str, answer: str, outcome: str) -> Turn:
@@ -89,16 +81,14 @@ async def main() -> int:
     """Check all questions. Returns the exit code."""
     graph.show_progress = lambda text: None  # the nodes run outside the workflow here, so nobody is listening
     questions = read_questions()
-    supported = [question for question in questions if can_be_found(question)]
     limit = asyncio.Semaphore(AT_THE_SAME_TIME)
     try:
-        results = await asyncio.gather(*(check_question(question, limit) for question in supported))
+        results = await asyncio.gather(*(check_question(question, limit) for question in questions))
     finally:
         await close_all()
 
     share = sum(results) / len(results)
     print(f"{sum(results)} of {len(results)} passed ({share:.0%}). Target: {TARGET:.0%}")
-    print(f"{len(questions) - len(supported)} skipped, because their file types aren't supported yet")
     return 0 if share >= TARGET else 1
 
 
