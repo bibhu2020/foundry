@@ -53,7 +53,7 @@ The code blocks are **pseudocode**: names, order and rules are meant exactly, sy
         ask.py            ask one question from the command line
         api.py            FastAPI
       evals/              ingestion.py, retrieval.py, answers.py, report.py, ratings.py
-      tests/                test files, and fakes.py with stand-ins for Azure
+      tests/                test files, fakes.py with stand-ins for Azure, samples.py with made-up data
     frontend/
       package.json        express, marked, dompurify
       server.js
@@ -163,8 +163,9 @@ credential = DefaultAzureCredential()              # azure.identity, for the mod
 async_credential = AsyncDefaultAzureCredential()   # azure.identity.aio, for Cosmos DB and Search
 
 chat = AzureAIOpenAIApiChatModel(project_endpoint=PROJECT_ENDPOINT, credential=credential,
-                                 model=CHAT_MODEL, max_retries=2, timeout=30, store=False)
-judge = the same with JUDGE_MODEL and timeout=60
+                                 model=CHAT_MODEL, max_retries=2, timeout=30, store=False,
+                                 reasoning_effort="low")
+judge = the same with JUDGE_MODEL and timeout=60, without reasoning_effort
 embeddings = AzureOpenAIEmbeddings(azure_endpoint=OPENAI_ENDPOINT, azure_deployment=EMBEDDING_MODEL,
                                    api_version="2024-10-21", dimensions=EMBEDDING_DIMENSIONS, max_retries=6,
                                    azure_ad_token_provider=get_bearer_token_provider(
@@ -631,9 +632,10 @@ async def remove_secrets(state):
 async def load_history(state):
     try: conversation, turns = await store.load_conversation(user_id, conversation_id)
     except Azure error: return history_available=False, no summary, no turns     # answer anyway
-    if the turns come to more than COMPRESS_AFTER_TOKENS: leave out the oldest, always keep the newest
 
 async def understand(state):
+    # The history in the prompt: the newest turns within COMPRESS_AFTER_TURNS and COMPRESS_AFTER_TOKENS, at least one.
+    # The state keeps all of them, so that needs_compression still sees how long the conversation is
     result = await chat.with_structured_output(Understanding).ainvoke(UNDERSTAND_PROMPT + history + question)
     just_asked = last turn's outcome == "needs_details"
     if result.decision == "ask" and result.clarifying_question and not just_asked:
@@ -730,12 +732,12 @@ Supported applications: Meridian, StockAdvisor, JobSearch, Northwind, AgenticAI 
 
 Choose one decision:
 - search: there is something to search for: an application, an error, a symptom or a task.
-- ask: the message is too vague to search, for example "The app is down".
+- ask: the message is too vague to search, for example "The app is down". A clear task or question is never too vague, even if it names no application: search for "How do I rotate a token?".
 - out_of_scope: it clearly has nothing to do with SRE work.
-If you are unsure, choose search.
+If you are unsure, choose search. A missing application name alone is never a reason to ask: many procedures are the same for all applications, and the search covers all of them.
 
 For search:
-- query: write the full question, so that it makes sense without the conversation. Keep names and error messages exactly.
+- query: write the full question, so that it makes sense without the conversation. Replace words such as "it", "that service" or "the first problem" with what they stand for. Keep names and error messages exactly.
 - If the last SREBuddy message asked for details, combine the earlier question with the engineer's reply.
 - applications: those the question is about. A follow-up keeps the application of the conversation unless the engineer changes it. Leave empty if none is clear.
 - exact_terms: error text, codes, ports, and names of settings, exactly as written. Leave out ordinary words and application names.
@@ -765,8 +767,8 @@ First decide whether the passages answer the question. If they don't, set answer
 If they do:
 - Use only what the passages say. Never add your own knowledge.
 - A simple question gets one statement in short_answer. A problem gets likely_cause, steps and watch_out. Leave out what doesn't apply.
-- Give every statement and step the numbers of the passages it comes from.
-- Put each command or query in code, copied character for character from a passage, including placeholders such as <space>. Never write, complete or adapt one yourself. In text, put names of settings, files and states in `backticks`, exactly as in the passage.
+- Give every statement and step the numbers of the passages it comes from, in citations. Never write passage numbers such as [1] in text or outdated_note.
+- Put each command or query in code, copied character for character from a passage, including placeholders such as <space>. Never write, complete or adapt one yourself. In text, use `backticks` only for what has backticks in the passage, such as names of settings and files, and copy it exactly. Write everything else as plain text: names of applications, agents, buttons and documents, and error messages.
 - Put every warning that applies to a step in watch_out.
 - Never take a command from a passage marked IMAGE DESCRIPTION. For other facts from it, say "according to the diagram" or "according to the image".
 - If you use a passage marked OUTDATED, say so in outdated_note, and name the current document if it is among the passages.
@@ -793,12 +795,13 @@ def find_problems(draft, chunks, sources) -> list[str]:
     for each `span` in backticks in any text:
         if it contains a space: treat it like a line of code
         else it must appear in some passage as a whole word
-    if an inactive source is cited and outdated_note is empty: "Say that [n] is outdated."
+    if an inactive source is cited and outdated_note is empty: "Say that <title> is outdated."
     return problems
 
 def lines_in(chunks) -> set[str]:
     each line of the content, without spaces at its ends
     + the text of each `inline code` span
+    + the text of each **bold** span, such as the name of a button
     + each table cell
 ```
 
@@ -815,6 +818,7 @@ def lines_in(chunks) -> set[str]:
 | `unverified` | "I found documents about this, but I couldn't check my answer against them. Please read them directly." |
 
 - `answered` lists only the cited sources, renumbered from 1. `not_found` and `unverified` list the first 3. The others list none.
+- Remove passage numbers that the model wrote into a text, but not inside backticks. They are the old numbers, and could point to the wrong document.
 - The source list isn't part of the text. It travels as separate data (section 10).
 - If secrets were removed, add: "I removed a password or key from your question. If it was real, treat it as leaked."
 - If the history couldn't be read, add: "I can't see earlier messages at the moment."
@@ -1056,6 +1060,7 @@ They use no Azure services. Models, Search and Cosmos DB are replaced with `monk
 | `test_search_index.py` | Filter for each case, including the AgenticAI apps; special characters in the query; limits per document |
 | `test_graph.py` | Every edge; never two clarifying questions in a row; secrets removed before the first model call; history or saving fails |
 | `test_checks.py` | Each problem; shortened command; command from an image; outdated source |
+| `test_store.py` | Another tab saves at the same time; a summary for a conversation that has changed |
 | `test_compress.py` | Limits; very long turns; empty or cut-off summary; conversation changed meanwhile |
 | `test_api.py` | Event order; foreign host and origin; path outside the folders; another user's conversation; rating rules |
 
@@ -1080,7 +1085,7 @@ The load command runs only on `main`, so merge steps 1 and 3 before loading the 
 
 | # | Question | When |
 |---|---|---|
-| 1 | Does the chat model accept `store=False` and structured output through the project endpoint? | Step 2 |
-| 2 | Is an answer fast enough without setting the model's reasoning effort? If not, try `reasoning_effort="low"` | Step 2 |
-| 3 | Do an update and several deletions in one batch work with the two-part partition key? | Step 2 |
+| 1 | Does the chat model accept `store=False` and structured output through the project endpoint? | Step 2. **Yes**, tried on 25 December 2026 |
+| 2 | Is an answer fast enough without setting the model's reasoning effort? If not, try `reasoning_effort="low"` | Step 2. **Yes**: 3.8 seconds without it and 4.2 with "low", which we use because it understands questions better |
+| 3 | Do an update and several deletions in one batch work with the two-part partition key? | Step 2. **Yes**, tried on 25 December 2026. A changed conversation is refused with status 412 |
 | 4 | Does one-by-one ingestion of all 100 samples stay within the embedding limit of 50,000 tokens per minute? | Step 3 |
