@@ -52,7 +52,7 @@ Choose an agent folder:
 |---|---|
 | `01.docs-helper-prompt` | `doc-helper` |
 | `02.docs-helper-hosted` | `docs-helper-hosted` |
-| `03.docs-helper-workflow` | `docs-helper-workflow` |
+| `03.docs-helper-workflow` | `docs-helper-workflow-agent-framework` |
 | `04.docs-helper-langgraph` | `docs-helper-workflow-langgraph` |
 
 From the repository root, set `AGENT_DIR` to one of the folders above and run the desired command:
@@ -73,7 +73,6 @@ Register before smoke testing or evaluating. Unregister deletes the agent from t
 - Free AI Search: 50 MB storage, 3 indexes, no SLA, no semantic ranker, no managed identity. Because it has no managed identity, the index vectorizer stores a Foundry account key. For that reason, local (key) auth stays enabled on the Foundry account.
 - `bmfoundrydev` is a global custom subdomain. Azure soft-deletes Foundry accounts, and restoring one brings back stale Agent Service state (agent calls then fail with `Project not found`). So Terraform never restores: `terraform_data.foundry_soft_delete_guard` (in `infra/scripts/foundry_guard.sh`) purges any soft-deleted account with the same name before creating it, and purges the account right after destroying it. **Purging is permanent.** Anything left in a soft-deleted account with that name cannot be recovered.
 - `terraform_data.agent_service_ready` makes `azd provision` wait (up to 15 min) until the project's Agent Service answers, and fails if it never does. It needs `az` and `curl` on the machine running azd.
-- The toolbox is created once. To change its tools, use `azd ai toolbox connection ...`, which creates a new version, then `azd ai toolbox publish`.
 
 ## Terraform state
 `infra/provider.tf` uses `backend "local" {}`. azd keeps the state in `.azure/<env>/infra/terraform.tfstate`, which git ignores. Back that folder up if you need to keep the state.

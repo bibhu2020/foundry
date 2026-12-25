@@ -150,7 +150,7 @@ def build_workflow(request=None):
         WorkflowBuilder(
             name="docs-helper-workflow",
             start_executor=researcher,  # receives the user's question
-            max_iterations=3,  # safety limit, above the 8 steps the review cap allows
+            max_iterations=10,  # safety limit, above the 8 steps the review cap allows
             output_from=[publish],  # only publish's output is returned to the caller
         )
         .add_edge(researcher, writer_step)
