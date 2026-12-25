@@ -1,11 +1,13 @@
 ---
 name: code-build
-description: Writes the working code of a project from its IMPLEMENTATION.md, one build step at a time, with tests, and checks each step against its "done when" before going on. Use this skill whenever the user wants to start or continue coding a project that has an IMPLEMENTATION.md, says things like "generate the code", "build step 1", "implement it", "start coding" or "continue with the next step", or asks to bring the code in line with a changed IMPLEMENTATION.md, even if they don't name the skill. Not for writing the documents (use plan-build, design-build or implementation-build), and not for small code changes in projects without an IMPLEMENTATION.md.
+description: Writes simple, easy-to-read working code for a project from its IMPLEMENTATION.md, one build step at a time, with tests, and checks each step against its "done when" before going on. Use this skill whenever the user wants to start or continue coding a project that has an IMPLEMENTATION.md, says things like "generate the code", "build step 1", "implement it", "start coding" or "continue with the next step", or asks to bring the code in line with a changed IMPLEMENTATION.md, even if they don't name the skill. Not for writing the documents (use plan-build, design-build or implementation-build), and not for small code changes in projects without an IMPLEMENTATION.md.
 ---
 
 # Code build
 
-Write the code that `<project>/_docs/IMPLEMENTATION.md` describes, step by step, and show that each step works.
+Read `<project>/_docs/IMPLEMENTATION.md` and generate the code from it, step by step. Show that each step works.
+
+**`IMPLEMENTATION.md` decides what to write:** the files, functions, data shapes, settings, prompts, tests and build order. Read it from the file each time, not from memory, because it may have changed. Everything it describes for a step gets written, and nothing it doesn't describe gets added, apart from small helpers that keep the code readable.
 
 The documents of a project follow each other: **PLAN.md → DESIGN.md → IMPLEMENTATION.md → code**. The decisions have been made there. The job now is to turn them into simple, working code, not to design again.
 
@@ -26,8 +28,8 @@ Tell the user in one or two lines which step you are starting and what will exis
 3. **Write its tests,** covering every case that the document lists for these files.
 4. **Run** the tests, the linter and the real check from "done when".
 5. **Fix** what fails, and find the cause first. Never weaken a test, skip it, catch an error to hide it, or change a target to get a pass.
-6. **Compare** the code with the document once more: names, limits, prompts, messages and order of steps.
-7. **Report** (see section 6), then go on to the next step if the user asked for more than one.
+6. **Compare** the code with the document once more: names, limits, prompts, messages and order of steps. Then do the simplicity check in section 4.
+7. **Report** (see section 7), then go on to the next step if the user asked for more than one.
 
 Don't start a step while the one before it doesn't meet its "done when". Errors in an early step are much harder to find later.
 
@@ -36,14 +38,57 @@ Don't start a step while the one before it doesn't meet its "done when". Errors 
 - **All code goes in `<project>/src/`,** including tests and the frontend. `_docs/`, data, the README and `.gitignore` stay in the project folder. Shared files, such as the root package file or the infrastructure folder, stay where they are. If the document's file list puts code somewhere else, point it out and correct the document first.
 - **Follow the document exactly** where it is literal: prompts, settings, limits, patterns, stored items, keys and messages. Copy them. Don't improve the wording.
 - **Pseudocode shows the logic.** Keep its names and order, and write it in the normal style of the language and the repository.
-- **Keep it simple.** Plain functions, small files, no complex design patterns, no extra options or layers, nothing "for later". If the code gets complicated, look for a simpler way first.
+- **Keep it simple.** Section 4 says what that means. It applies to every file, including tests.
 - **Check real library calls.** If you aren't sure that a function or parameter exists, look into the installed version or its documentation. Don't guess.
 - **Comments explain why,** not what. A short docstring on each function is enough.
 - **Use the project's own tools** for packages, formatting and tests. Add only the packages that the document lists.
 - **No secrets** in code, tests, logs or output. Read settings from where the document says, and never print their values.
 - Tests don't use real services unless the document says so.
 
-## 4. When the document doesn't work
+## 4. Simple code, no complex design patterns
+
+The developers who take over this code must understand it easily. Write for someone who knows the language but is new to the project: they should be able to read a file once, from top to bottom, and explain what it does. When short or clever code competes with clear code, choose clear.
+
+**Do**
+
+- Write plain functions that do one thing, with names that say what they do. Use a class only to hold data, or where a library requires one.
+- Let the main function of a file read like the steps in the document, in the same order.
+- Write one step per line. Give intermediate results a name.
+- Use a normal `for` loop and `if` when a one-line expression needs a second look.
+- Return early instead of nesting deeply. More than two or three levels means the function should be split.
+- Use the library's normal, documented way before writing your own.
+- Repeat two or three similar lines rather than building something general for them.
+
+**Don't use**
+
+- abstract classes, inheritance between your own classes, factories, registries, dependency injection, plugin systems, event buses, or repository and service layers
+- custom decorators, metaclasses, or functions that build other functions
+- wrappers that only pass a call on, or settings and parameters that nothing uses yet
+- nested or multi-condition comprehensions, chained conditional expressions, or dense regular expressions without a comment that shows an example
+
+If a framework needs one of these, such as a route decorator in a web framework, use it in its simplest form.
+
+**Example**
+
+```python
+# Hard to read
+return [s for p in parts for s in ([p] if size(p) <= limit else cut(p))]
+
+# Easy to read
+pieces = []
+for part in parts:
+    if size(part) <= limit:
+        pieces.append(part)
+    else:
+        pieces.extend(cut(part))
+return pieces
+```
+
+**Check before you report a step.** Read each new file again as that new developer. Simplify whatever you would have to explain, then run the tests again. Simple never means leaving out a rule, a safety check or a test from the document.
+
+If the document itself asks for a complex pattern, or a part can't be written simply, say so and suggest a simpler way before you write it.
+
+## 5. When the document doesn't work
 
 While coding you will find mistakes in the documents. Don't work around them silently, because then the code and the documents tell different stories.
 
@@ -52,7 +97,7 @@ While coding you will find mistakes in the documents. Don't work around them sil
 - **An open point listed under "check while building":** check it in the step it belongs to, and write the result into the document.
 - **The result misses a target:** say so with the numbers, show the main causes, and suggest what to change. The target stays.
 
-## 5. Ask first
+## 6. Ask first
 
 Writing code, tests and local files in the project is what the user asked for. These need their clear agreement each time, unless they have already given it for exactly this:
 
@@ -64,7 +109,7 @@ Writing code, tests and local files in the project is what the user asked for. T
 
 Real services may be used for the checks in "done when", within these limits. Clean up test data that you created there.
 
-## 6. Report after each step
+## 7. Report after each step
 
 Keep it short and honest:
 
@@ -76,7 +121,7 @@ Keep it short and honest:
 
 Say "done" only if everything in "done when" was checked and met. Code that was written but not run is "written, not tested".
 
-## 7. After the last step
+## 8. After the last step
 
 1. Run all tests and the full evaluation, and compare the results with the targets in the plan.
 2. Follow the README from the start, as a new person would, and correct it where it doesn't work.
