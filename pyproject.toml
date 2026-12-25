@@ -1,7 +1,7 @@
 [project]
 name = "agents"
 version = "0.1.0"
-description = "Foundry prompt agents under agents/ (bpmproject1 Foundry project)"
+description = "Foundry prompt agents under agents/ (bmproject1 Foundry project)"
 requires-python = ">=3.11"
 dependencies = [
     # Foundry project client: create/delete prompt agents and their tools, chat via the Responses API
@@ -21,9 +21,23 @@ dependencies = [
     # agent-framework-foundry-hosting needed for agent hosting within the foundry
     "agent-framework-foundry-hosting>=1.0.0b261112",
 
-    ####Additional packages needed for Workflow
-    
+    ####Additional packages needed for Langgraph
+    # Graph runtime: StateGraph, START/END, MessagesState
+    "langgraph>=1.2.25,<2",
+    # create_agent (prebuilt tool-calling agent)
+    "langchain>=1.5.2,<2",
+    # ChatOpenAI, pointed at the Foundry project's OpenAI endpoint
+    "langchain-openai>=1.8.5,<2",
+    # ResponsesHostServer: serves the graph over the Responses API for Foundry hosting
+    "langchain-azure-ai[hosting]>=1.4.1,<2",
+    # Beta dependencies of langchain-azure-ai 1.4.x. Listed explicitly because uv only
+    # installs a pre-release when it is named directly
+    "azure-ai-contentsafety>=1.1.0b1,<2",
+    "azure-ai-contentunderstanding>=1.2.0b2,<2",
+    # Not langchain-mcp-adapters: it needs mcp<2, agent-framework-foundry-hosting needs mcp>=2.2.
+    # The LangGraph agent uses the Responses API's built-in MCP tool instead.
 
+    "langchain-community>=0.4.1",
 ]
 
 [dependency-groups]

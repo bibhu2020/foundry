@@ -55,7 +55,7 @@ agent = project.agents.create_version_from_code(
         cpu=str(cfg["cpu"]),
         memory=str(cfg["memory"]),
         protocol_versions=[ProtocolVersionRecord(protocol="responses", version="2.0.0")],
-        environment_variables=cfg.get("environments") or {}
+        environment_variables=cfg.get("environment") or {}
     ),
 )
 

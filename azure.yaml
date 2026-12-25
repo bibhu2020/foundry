@@ -7,10 +7,3 @@ infra:
   provider: terraform
   path: infra
   module: main
-
-hooks:
-  postprovision:
-    shell: sh
-    run: bash ./infra/scripts/postprovision.sh
-    interactive: false
-    continueOnError: false
