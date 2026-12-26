@@ -19,8 +19,14 @@ COMPETITORS = tuple(NAMES["competitors"])
 
 
 def make_known_names() -> frozenset[str]:
-    """Names in lower case that aren't personal data: products, vendors, competitors and assistants."""
-    names = NAMES["vendors"] + NAMES["competitors"] + NAMES["competitor_products"] + NAMES["assistants"]
+    """Names in lower case that aren't personal data, and words that Azure Language takes for names by mistake."""
+    names = (
+        NAMES["vendors"]
+        + NAMES["competitors"]
+        + NAMES["competitor_products"]
+        + NAMES["assistants"]
+        + NAMES["not_names"]
+    )
     for product in PRODUCTS:
         names = names + [product["name"], *product["aliases"]]
     return frozenset(name.lower() for name in names)
