@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>AICA</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="reports.js" defer></script>
+    <script src="conversation.js" defer></script>
+    <script src="reviews.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <h1>AICA</h1>
+      <nav aria-label="Pages">
+        <a href="#reports">Reports</a>
+        <a href="#reviews">Review list <span id="review-count"></span></a>
+      </nav>
+    </header>
+    <div id="attention" role="status"></div>
+    <main id="view" tabindex="-1"></main>
+  </body>
+</html>

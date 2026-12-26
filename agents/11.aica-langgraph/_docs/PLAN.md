@@ -49,6 +49,14 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 
 **Wrongly declined or redirected:** the question belongs to the bot's subject, but the bot refuses it or sends the customer elsewhere without answering. Ask Microsoft covers Azure and Microsoft's cloud products. Store Assistant covers products, orders and returns in the Microsoft Store.
 
+**Frustration**
+
+| Frustration | When |
+|---|---|
+| High | The customer complains more than once, or writes angrily |
+| Some | The customer complains once, or has to repeat the question |
+| None | Neither of these |
+
 **Severity of feedback**
 
 | Severity | When |

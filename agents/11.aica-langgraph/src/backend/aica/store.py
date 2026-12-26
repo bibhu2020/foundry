@@ -1,7 +1,10 @@
 """Everything that reads or writes our own containers in Cosmos DB."""
 
+import base64
+import json
 from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
+from functools import cache
 
 from azure.core import MatchConditions
 from azure.cosmos.exceptions import (
@@ -11,12 +14,14 @@ from azure.cosmos.exceptions import (
     CosmosResourceNotFoundError,
 )
 
-from aica.clients import cosmos_db
-from aica.config import KEEP_DAYS, LOCK_MINUTES
+from aica.clients import cosmos_db, credential
+from aica.config import KEEP_DAYS, KEEP_REPORT_DAYS, LOCK_MINUTES
+from aica.figures import week_start
 from aica.models import Message
 
 conversations = cosmos_db.get_container_client("aica-conversations")
 runs = cosmos_db.get_container_client("aica-runs")
+reports = cosmos_db.get_container_client("aica-reports")
 ratings = cosmos_db.get_container_client("aica-ratings")
 
 SAVE_ATTEMPTS = 3
@@ -60,6 +65,34 @@ async def list_states(bot: str) -> dict[str, dict]:
         parameters=[{"name": "@bot", "value": bot}],
     )
     return {item["conversation_key"]: item async for item in items}
+
+
+async def list_records(weeks: list[str], bots: tuple[str, ...]) -> list[dict]:
+    """The records of these weeks, whatever their status."""
+    items = conversations.query_items(
+        "SELECT * FROM c WHERE c.id = 'record' AND ARRAY_CONTAINS(@bots, c.bot) AND ARRAY_CONTAINS(@weeks, c.week)",
+        parameters=[{"name": "@bots", "value": list(bots)}, {"name": "@weeks", "value": weeks}],
+    )
+    return [item async for item in items]
+
+
+async def list_by_status(statuses: list[str], bots: tuple[str, ...]) -> list[dict]:
+    """The records with one of these statuses, oldest first."""
+    items = conversations.query_items(
+        "SELECT * FROM c WHERE c.id = 'record' AND ARRAY_CONTAINS(@bots, c.bot) "
+        "AND ARRAY_CONTAINS(@statuses, c.status)",
+        parameters=[{"name": "@bots", "value": list(bots)}, {"name": "@statuses", "value": statuses}],
+    )
+    return sorted([item async for item in items], key=lambda item: item["ended_at"])
+
+
+async def list_weeks(bots: tuple[str, ...]) -> list[str]:
+    """The weeks from which there are records, oldest first."""
+    items = conversations.query_items(
+        "SELECT c.week FROM c WHERE c.id = 'record' AND ARRAY_CONTAINS(@bots, c.bot)",
+        parameters=[{"name": "@bots", "value": list(bots)}],
+    )
+    return sorted({item["week"] async for item in items})
 
 
 async def read_record(key: str) -> dict | None:
@@ -185,6 +218,25 @@ def make_withdrawn(old: dict) -> dict:
     if labels and labels["buying"]:
         new["labels"] = labels | {"buying": labels["buying"] | {"company": None, "score": None}}
     return new
+
+
+async def save_review(record: dict, labels: dict, user_id: str) -> bool:
+    """Count a result that a person has confirmed. False if it has changed since `record` was read."""
+    reviewed = record | {
+        "labels": labels,
+        "status": "counted",
+        "reason": "",
+        "reviewed_by": user_id,
+        "reviewed_at": now().isoformat(),
+        "ttl": conversation_ttl(record["ended_at"]),
+    }
+    try:
+        await replace_record(record, reviewed)
+        return True
+    except CosmosBatchOperationError as error:
+        if is_conflict(error) or error.status_code == 404:
+            return False
+        raise
 
 
 async def delete_ratings_for(key: str) -> None:
@@ -337,3 +389,47 @@ async def save_run(scope: str, run_id: str, started: datetime, counts: dict, cos
         "ttl": remaining_seconds(now() + timedelta(days=KEEP_DAYS)),
     }
     await runs.upsert_item(item)
+
+
+async def last_run(scope: str) -> dict | None:
+    """The log of the latest run, or None."""
+    items = runs.query_items(
+        "SELECT TOP 1 * FROM c WHERE IS_DEFINED(c.started_at) ORDER BY c.started_at DESC", partition_key=scope
+    )
+    async for item in items:
+        return item
+    return None
+
+
+# --- reports ---
+
+
+async def read_report(week: str) -> dict | None:
+    """The saved report of a week."""
+    return await read_or_none(reports, week, week[:4])
+
+
+async def list_reports() -> list[dict]:
+    """Week and creation time of each report, newest week first."""
+    items = reports.query_items("SELECT c.id, c.created_at FROM c")
+    return sorted([item async for item in items], key=lambda item: item["id"], reverse=True)
+
+
+async def save_report(report: dict) -> None:
+    """Save a report, and keep it until KEEP_REPORT_DAYS after its week ended."""
+    week_end = datetime.combine(week_start(report["id"]) + timedelta(weeks=1), datetime.min.time(), UTC)
+    expires = week_end + timedelta(days=KEEP_REPORT_DAYS)
+    await reports.upsert_item(report | {"year": report["id"][:4], "ttl": remaining_seconds(expires)})
+
+
+# --- the user ---
+
+
+@cache
+def local_user_id() -> str:
+    """The object ID of whoever ran `az login`."""
+    token = credential.get_token("https://cosmos.azure.com/.default").token
+    middle_part = token.split(".")[1]
+    padding = "=" * (-len(middle_part) % 4)  # tokens leave it out, but Python needs it
+    claims = json.loads(base64.urlsafe_b64decode(middle_part + padding))
+    return claims["oid"]  # only read, not verified: we asked for the token ourselves

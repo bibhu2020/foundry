@@ -41,9 +41,10 @@ def containers(monkeypatch):
         "source": FakeContainer("bot"),
         "conversations": FakeContainer("conversation_key"),
         "runs": FakeContainer("scope"),
+        "reports": FakeContainer("year"),
         "ratings": FakeContainer("user_id"),
     }
     monkeypatch.setattr(source, "container", found["source"])
-    for name in ("conversations", "runs", "ratings"):
+    for name in ("conversations", "runs", "reports", "ratings"):
         monkeypatch.setattr(store, name, found[name])
     return found

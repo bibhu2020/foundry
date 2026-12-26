@@ -280,7 +280,7 @@ If both conditions apply, the two steps run at the same time.
 | Frustration | none, some, high |
 | Feedback type and severity | complaint, suggestion; high, medium, low |
 
-A model can only choose from these lists. The prompts use the plan's definitions of the outcomes, of "wrongly declined or redirected" and of severity word for word, so that the model and the people who check the labels follow the same rules. Each bot's subject is kept beside its format in `source.py` and added to the prompt, so a new bot needs no change to the analysis.
+A model can only choose from these lists. The prompts use the plan's definitions of the outcomes, of frustration, of "wrongly declined or redirected" and of severity word for word, so that the model and the people who check the labels follow the same rules. Each bot's subject is kept beside its format in `source.py` and added to the prompt, so a new bot needs no change to the analysis.
 
 ### Leads
 

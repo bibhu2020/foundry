@@ -26,7 +26,7 @@ from azure.core.exceptions import (
     ServiceResponseError,
 )
 
-from aica import analysis, masking, source, store
+from aica import analysis, masking, reports, source, store
 from aica.clients import UnusableAnswer, Usage, add_usage, close_all, cost_of, is_refused
 from aica.config import (
     CODE_VERSION,
@@ -285,6 +285,8 @@ async def run(scope: str = "real", bots: tuple[str, ...] = source.BOTS, start: d
             print(PAUSED.format(since=store.now().isoformat()[:16]))
         await store.save_run(scope, run_id, started, dict(counts), cost, complete)
         print_result(counts, cost, started)
+        if complete and scope == "real":
+            await reports.create_due_reports()  # never from half of the data
     finally:
         await store.release_lock(scope, run_id)
 
