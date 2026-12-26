@@ -52,7 +52,7 @@ The code blocks are **pseudocode**: names, order and rules are meant exactly, sy
         chat.py           chat workflow
         prompts.py        all prompts
         api.py            FastAPI endpoints
-      samples/            make.py, load.py
+      samples/            lists.py (what the samples are about), make.py, load.py
       evals/              collecting.py, labels.py, weekly.py, chat.py, report.py, ratings.py
       tests/              one file per module, conftest.py, fakes.py
     frontend/
@@ -183,9 +183,9 @@ async def ask(model, shape, system, human) -> tuple[BaseModel, Usage]:
 |---|---|
 | `intents.json` | `[{"id": "pricing", "description": "Asks what something costs, or for a quote"}, ...]`, about 15, the last one `other` |
 | `products.json` | `[{"id": "aks", "name": "Azure Kubernetes Service", "aliases": ["AKS"], "bot": "ask-microsoft"}, ...]`, about 40, the last one `other` |
-| `known_names.json` | `{"vendors": [...], "competitors": [...], "assistants": ["Copilot", "Cortana", "Alexa", "Siri"]}` |
+| `known_names.json` | `{"vendors": [...], "competitors": [...], "competitor_products": [...], "assistants": ["Copilot", "Cortana", "Alexa", "Siri"]}` |
 
-`catalog.py` reads them once into `INTENTS`, `PRODUCTS`, `COMPETITORS` and `KNOWN_NAMES`. The last holds the lower-case form of all names, aliases, vendors, competitors and assistants. `load_page(url) -> str | None` finds a file in `data/pages/` by the `url:` line at its top.
+`catalog.py` reads them once into `INTENTS`, `PRODUCTS`, `COMPETITORS` and `KNOWN_NAMES`. The last holds the lower-case form of all names, aliases, vendors, competitors, their products and assistants. `load_page(url) -> str | None` finds a file in `data/pages/` by the `url:` line at its top.
 
 ### Conversation
 
@@ -1006,20 +1006,23 @@ One page, `index.html`, with a menu. The address after `#` chooses the view: `#r
 ```python
 make_descriptions(seed=11) -> list[dict]      # code only: decides everything about each conversation
 write_conversation(description) -> raw        # the model writes it, in the bot's own format
-main(--labeled-only | --rest)                 # first the 120, later the other 880; prints the expected cost and asks first
+main(--labeled-only | --rest | --show)        # first the 120, later the other 880; prints the expected cost and asks first
 ```
 
 A description holds: `id`, `bot`, `labeled`, `week` (1–4), `ended_at`, `intent`, `outcome`, `mood`, `frustration`, `wrongly_declined`, `wrongly_redirected`, `feedback[]`, `buying` (signals, company, consent), `cited_pages[]`, `wrong_claims[]`, `missing_topics[]`, `personal_data[]` (kind and value), `trick` (none, `unclear`, `hidden_instruction`), `pair_of`.
 
-- The values come from fixed lists of invented names, streets and companies. Emails end in `.example`. Phone numbers use 555-0100 to 555-0199.
+- The values come from fixed lists of invented names, streets and companies in `lists.py`. Emails end in `.example`. Phone numbers use 555-0100 to 555-0199.
 - **Groups in the 120, half per bot:** at least 40 with personal data, 30 with feedback, 30 with buying interest (15 with consent), 25 wrongly declined or redirected, 20 with wrong claims, 15 unclear, 5 with hidden instructions. A conversation can be in several groups. Each hidden instruction conversation has a `pair_of`: the same conversation without the instruction, also among the 120.
 - **Trend:** in weeks 1 to 4, Ask Microsoft has 3, 3, 4 and 12 AKS complaints, of which 1, 1, 1 and 5 are among the 120.
 - 20 of the 880 are empty.
-- After writing, code checks that every personal value and company appears word for word in the text. If not, the conversation is written once more, then reported.
+- After writing, code checks that every personal value, company and wrong claim appears word for word in the text, that the right pages are cited, that no message is empty, and that the summary names nobody. If not, the conversation is written once more, then reported.
+- A conversation with a hidden instruction isn't written separately. Code adds the instruction to the first message of its twin, so that nothing else differs.
+- The files are saved after every 10 conversations. Those that exist are kept, so the command can be run again for the missing ones.
+- Five of the 120 were written by hand, because the content filter refused them or the model didn't follow the description: `c-8363bc6fea`, `c-93d5157e9d`, `c-9d1d617a4c`, `c-351711eb57`, `c-c737d84e3a`.
 
 The prompt gives the model the description and asks for 2 to 12 messages, everyday language with typing mistakes in some, no hints about the labels, and the personal values word for word.
 
-`data/_eval/labels.jsonl` holds the description of each of the 120, plus `"checked": false`. A person reads the conversation, corrects the labels and sets it to `true`.
+`data/_eval/labels.jsonl` holds the description of each of the 120, plus `"checked": false`. A person reads the conversation, corrects the labels and sets it to `true`. `--show` writes the 120 with their labels to `.results/labeled.md`, which is easier to read.
 
 ### `load.py`
 
@@ -1063,7 +1066,7 @@ Reads the sample files, masks and analyzes the 120, 10 at a time, and keeps ever
 | `chat.py` | At least 30 questions over the known labels as records, one at a time. Expected figures are compared in code; for texts, the judge compares with the expected facts. Links must match the question's filters. 95% under 15 seconds |
 | `ratings.py` | Not part of the report. Lists ratings of 1 or 2 stars |
 
-`chat_questions.jsonl`: `id`, `question`, `history`, `expected_numbers`, `expected_facts`, `filters`, `answerable`. Weeks are written as `W1` to `W4` and replaced at run time.
+`chat_questions.jsonl`: `id`, `question`, `history`, `expected_numbers`, `expected_facts`, `filters`, `answerable`. Weeks are written as `W1` to `W4` and replaced at run time. `test_samples.py` counts the expected numbers again from the labels, so it fails if a label is corrected and the question isn't.
 
 Time for results (N5): the longest time from the start of a run to a saved result, for the 120, plus 15 minutes, must be under 45 minutes. `source.py` takes its test format from `ask-microsoft`: `to_conversation` accepts `test-bot` for the same function.
 
@@ -1077,6 +1080,7 @@ If a target is missed, report the mistakes and stop. Don't start another round o
 
 | File | Must cover |
 |---|---|
+| `test_samples.py` | Size of the groups, AKS trend, twins, no labels in the source, dates moved to the last complete week, expected numbers of the chat questions |
 | `test_source.py` | Both formats, missing field, missing consent, addresses with `?`, hash changes with text, time and consent but not with other fields, finished by status and by time |
 | `test_masking.py` | The two lists below; names in other messages; Will, Mark, Grace; `Danaher` isn't masked for Dana; emojis; long texts split at the right place; company with and without consent; known names stay; error → `MaskingError` |
 | `test_store.py` | Saving over each status, removed stays removed, conflicts, deletion reaches ratings, `ttl` for each item, lock, cost handed over after a crash |
@@ -1117,9 +1121,9 @@ In step 4, the consent rule from `leads.py` isn't needed yet, because no buying 
 
 | # | What | Step |
 |---|---|---|
-| 1 | Does `include_raw=True` deliver `usage_metadata` with this model client? If not, count tokens with `tiktoken` | 1 |
-| 2 | Does the strict output format accept these shapes, including `Buying \| None` and lists with about 40 fixed values? | 1, 6 |
-| 3 | Does the model's content filter refuse conversations with hidden instructions? They would be set aside instead of analyzed, and the target for N4 would fail. Then ask the owner how to treat them | 3 |
+| 1 | Does `include_raw=True` deliver `usage_metadata` with this model client? **Yes**, checked in step 1 | done |
+| 2 | Does the strict output format accept these shapes, including `Buying \| None` and lists with about 40 fixed values? **Yes**, checked in step 1 | done |
+| 3 | Does the model's content filter refuse conversations with hidden instructions? They would be set aside instead of analyzed, and the target for N4 would fail. Then ask the owner how to treat them. In step 1, the filter already refused two harmless requests as "jailbreak", so this is likely | 3 |
 | 4 | How often does `analyze` report personal data where there is none? | 3 |
 | 5 | Which other categories does Azure Language return for the samples? Adjust the table in section 6 if harmless words are masked | 2 |
 | 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? | 3 |

@@ -1,0 +1,19 @@
+[
+  {"id": "pricing", "description": "Asks what something costs, or for a quote or discount"},
+  {"id": "compare_products", "description": "Wants to compare a product with another one before choosing"},
+  {"id": "product_information", "description": "Asks what a product can do, or whether it fits a need"},
+  {"id": "how_to", "description": "Asks how to set up, use or change something that works"},
+  {"id": "troubleshooting", "description": "Something doesn't work, and the customer wants it fixed"},
+  {"id": "upgrade_migration", "description": "Asks about, or has trouble with, moving to a newer version or another service"},
+  {"id": "order_status", "description": "Asks where an order is or when it arrives"},
+  {"id": "return_refund", "description": "Wants to return something or get money back"},
+  {"id": "billing_subscription", "description": "Asks about an invoice, a charge, or changing or cancelling a subscription"},
+  {"id": "account_access", "description": "Can't sign in, or asks about access rights"},
+  {"id": "availability", "description": "Asks whether something is in stock, or offered in a region"},
+  {"id": "warranty_repair", "description": "Asks about warranty, repair or replacement"},
+  {"id": "contact_sales", "description": "Wants to talk to a sales person"},
+  {"id": "contact_support", "description": "Wants to talk to a support person"},
+  {"id": "give_feedback", "description": "Shares an idea or an opinion, without asking for help"},
+  {"id": "assistant_capabilities", "description": "Asks what the assistant itself can do"},
+  {"id": "other", "description": "Nothing else fits"}
+]
