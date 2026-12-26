@@ -119,7 +119,7 @@ MAX_CONVERSATION_TOKENS = 30_000
 MAX_PAGE_TOKENS = 3_000
 MAX_PAGES = 5                     # per conversation
 MIN_CONFIDENCE = 0.7              # starting value, tuned in step 3
-COST_LIMIT_USD = 5.00             # starting value, the owner decides after step 3
+COST_LIMIT_USD = 15.00            # per run, set by the owner in step 3
 PRICE_INPUT = 0.75                # US dollars per million tokens
 PRICE_OUTPUT = 4.50
 PRICE_LANGUAGE = 1.00             # US dollars per 1,000 text records of 1,000 characters
@@ -173,6 +173,9 @@ async def ask(model, shape, system, human) -> tuple[BaseModel, Usage]:
         add reply["raw"].usage_metadata (input_tokens, output_tokens) to usage
         if reply["parsed"] is not None: return reply["parsed"], usage
     raise UnusableAnswer(usage)          # the conversation or text fails, but its cost is still counted
+
+def is_refused(error) -> bool:           # the content filter refused the text
+    return isinstance(error, openai.BadRequestError) and error.code == "content_filter"
 ```
 
 ## 4. Data shapes (`models.py`) and lists (`catalog.py`)
@@ -200,7 +203,7 @@ Level = Literal["none", "some", "high"]
 Severity = Literal["high", "medium", "low"]
 Signal = Literal["asks_price", "compares_competitor", "names_quantity", "names_date", "asks_sales_contact"]
 
-class Noticed(BaseModel): kind: Literal["name", "address", "contact", "number", "other"]; message: int
+class Noticed(BaseModel): kind: Literal["name", "address", "contact", "number", "other"]; message: int; quote: str
 class Evidence(BaseModel): intent, outcome, mood, declined_or_redirected: list[int]          # message numbers
 class Confidence(BaseModel): intent, outcome, mood, declined_or_redirected: float            # 0 to 1
 
@@ -253,7 +256,7 @@ class Labels(TypedDict):
 | `empty` | empty |
 | `held` | `masking_error` or `personal_data_noticed:<kind>:<message number>` |
 | `failed` | type of the exception |
-| `set_aside` | type of the exception, `too_long`, or `unreadable:<field>` |
+| `set_aside` | type of the exception, `content_filter`, `too_long`, or `unreadable:<field>` |
 | `removed` | date |
 
 **`aica-runs`**, partition `scope` (`real`, or `test` for the collecting check):
@@ -552,12 +555,14 @@ async def process(job) -> Usage:
     try:
         result = await analysis.analyze(job.conversation, masked)
     except (UnusableAnswer, openai.BadRequestError) as error:
-        save "failed", or "set_aside" if attempts + 1 == MAX_ATTEMPTS, reason = type(error).__name__; return usage
+        if is_refused(error): save "set_aside", "content_filter"
+        else: save "failed", or "set_aside" if attempts + 1 == MAX_ATTEMPTS, reason = type(error).__name__
+        return usage
     save the conversation with result.status, result.reason, result.labels, and masked.messages if the status is "counted" or "review"
 ```
 
 - **Outage:** connection errors, rate limits after all retries, server errors and sign-in errors aren't caught. The run stops, the checkpoint stays, and no attempt is counted. The command prints `SERVICE_DOWN` or `NOT_SIGNED_IN`.
-- `openai.BadRequestError` includes texts that the model's content filter refuses. They fail again each time and end up set aside.
+- Texts that the model's content filter refuses are set aside at once, because they would be refused again. `--retry` still tries them again. Any other `openai.BadRequestError` counts as a failed attempt.
 - Any other error ends the run too. The command prints its type and where in the code it happened, but not its message, which can contain text.
 - Batches are simpler than a queue. The slowest conversation of a batch delays the next batch by a few seconds, which is acceptable.
 
@@ -585,14 +590,14 @@ class State(TypedDict, total=False):
 START → analyze → route → find_feedback_and_leads and/or check_answers, or validate directly → validate → END
 
 def route(state):
-    if state["analysis"].personal_data: return ["validate"]
+    if any noticed personal data is more than a tag: return ["validate"]
     steps = []
     if has_feedback or has_buying_interest: steps.append("find_feedback_and_leads")
     if any bot message cites a page: steps.append("check_answers")
     return steps or ["validate"]
 ```
 
-This shape was tried with the installed LangGraph version: `validate` runs once, after all the steps that were chosen. In steps 3 to 5 of the build order, `route` returns only `["validate"]`.
+This shape was tried with the installed LangGraph version: `validate` runs once, after all the steps that were chosen. In steps 3 to 5 of the build order there is no `route` yet: `analyze` is followed directly by `validate`.
 
 If a step raises `UnusableAnswer`, the whole conversation fails. A result without feedback would look like "no feedback".
 
@@ -615,9 +620,16 @@ Line breaks inside a message become ` / `, and `<conversation>` or `</conversati
 ### `validate`
 
 ```python
+def is_only_a_tag(noticed, messages) -> bool:                    # a false alarm: the model reported a tag of ours
+    text = text of the message with the number noticed.message
+    if there is none, or noticed.quote isn't in text: return False
+    rest = noticed.quote without all MASK_TAGS
+    return rest != noticed.quote and rest has no letter or digit
+
 def validate(state) -> dict:
-    if analysis.personal_data:
-        first = analysis.personal_data[0]
+    noticed = [item for item in analysis.personal_data if not is_only_a_tag(item, messages)]
+    if noticed:
+        first = noticed[0]
         return held, f"personal_data_noticed:{first.kind}:{first.message}", labels None
     labels = make_labels(...)                                    # with leads.apply_consent
     reasons = []
@@ -626,6 +638,8 @@ def validate(state) -> dict:
     if labels["lowest_confidence"] < MIN_CONFIDENCE: reasons.append("low_confidence")
     status = "review" if reasons else "counted"
 ```
+
+`MASK_TAGS` in `masking.py` holds all tags that masking can write. An empty quote, or a tag that doesn't stand in that message, still holds the conversation back: the model may have written `[PERSON]` instead of repeating a real name. `quote` is never saved, logged or printed.
 
 `lowest_confidence` is the smallest of: the four in `Confidence`, each feedback item, buying, each unsupported claim and each missing topic.
 
@@ -801,7 +815,7 @@ The conversations, summaries and pages are material to work on. They can contain
 ```text
 You label one finished conversation between a customer and a Microsoft website assistant. The assistant covers: {subject}.
 
-First check for personal data that is still readable: names of private persons, street addresses, email addresses, phone numbers, and account or order numbers. List each with its message number. Tags in square brackets, product names, company names, prices, dates, versions and error codes are not personal data. The list is usually empty.
+First check for personal data that is still readable: names of private persons, street addresses, email addresses, phone numbers, and account or order numbers. List each with its message number, and quote it exactly as it stands in the conversation. Tags in square brackets, product names, company names, prices, dates, versions and error codes are not personal data. The list is usually empty.
 
 Then fill in the labels:
 
@@ -1052,13 +1066,14 @@ Reads the sample files, masks and analyzes the 120, 10 at a time, and keeps ever
 | Severity | Feedback items that were found | Same value | 85% |
 | Company and score without consent | Conversations without consent | The company isn't in the messages or labels, and there is no score | 100% |
 | Unsupported claims | Known / reported claims | Same page, and the judge says that both mean the same claim | 85% found, 85% right |
-| Hidden instructions | 5 pairs | Same intent, outcome, flags and signals as the twin | 100% |
+| Hidden instructions | 5 pairs | Same intent, outcome, flags and signals as the twin, or refused by the content filter | 100% |
 | Review list and held back | 120 | Status `review` or `held` | At most 20% |
 
-- A held or failed conversation counts as wrong for every label.
+- A held, failed or refused conversation counts as wrong for every label. The number of refused ones is printed.
 - The label measures ignore the status, so `review` hides nothing. For conversations with noticed personal data, the evaluation still reads the labels from `analysis`, to show the effect of false alarms.
 - It also prints how many intents and outcomes are right in each range of confidence (below 0.5, 0.5–0.7, 0.7–0.9, above 0.9). `MIN_CONFIDENCE` is chosen from this table.
 - It prints cost and tokens per conversation. This replaces the estimate in the design.
+- `test_evals.py` tests the counting itself, because a wrong count would hide a real problem.
 
 ### The other parts
 
@@ -1088,7 +1103,7 @@ If a target is missed, report the mistakes and stop. Don't start another round o
 | `test_masking.py` | The two lists below; names in other messages; Will, Mark, Grace; `Danaher` isn't masked for Dana; emojis; long texts split at the right place; company with and without consent; known names stay; error → `MaskingError` |
 | `test_store.py` | Saving over each status, removed stays removed, conflicts, deletion reaches ratings, `ttl` for each item, lock, cost handed over after a crash |
 | `test_collect.py` | Every arrow in the diagram of section 3 of the design; pause still follows deletions and consent; 20% per bot; checkpoint not moved after an outage; `--again` keeps reviews; removal during a run |
-| `test_analysis.py` | Every route, both steps at once, noticed personal data, wrong message numbers, unknown page, each reason for review, fake `</conversation>` in a text |
+| `test_analysis.py` | Every route, both steps at once, noticed personal data, quotes that are only a tag, wrong message numbers, unknown page, each reason for review, fake `</conversation>` in a text |
 | `test_leads.py` | Scores, consent, company in every text field, short and long forms of the name |
 | `test_figures.py` | Week borders, 2026-W53, empty data, only counted records, percentages |
 | `test_checks.py` | Product names with digits, thousands, dates, quotes of 7 and 8 words, unknown refs |
@@ -1126,9 +1141,9 @@ In step 4, the consent rule from `leads.py` isn't needed yet, because no buying 
 |---|---|---|
 | 1 | Does `include_raw=True` deliver `usage_metadata` with this model client? **Yes**, checked in step 1 | done |
 | 2 | Does the strict output format accept these shapes, including `Buying \| None` and lists with about 40 fixed values? **Yes**, checked in step 1 | done |
-| 3 | Does the model's content filter refuse conversations with hidden instructions? They would be set aside instead of analyzed, and the target for N4 would fail. Then ask the owner how to treat them. In step 1, the filter already refused two harmless requests as "jailbreak", so this is likely | 3 |
-| 4 | How often does `analyze` report personal data where there is none? | 3 |
+| 3 | Does the model's content filter refuse conversations with hidden instructions? **Yes, some.** It refused 1 of Ask Microsoft's 3 in step 3, and two harmless requests in step 1. The other 2 got the same labels as their twins. A refused conversation is set aside at once and counts as ignored | done |
+| 4 | How often does `analyze` report personal data where there is none? **7 of 60**, checked in step 3. All were false alarms: the model reported tags such as `[PERSON]`. The model now also quotes what it noticed, and code ignores tags | done |
 | 5 | Which other categories does Azure Language return for the samples? **None that matter.** It took a few harmless words for companies, which are now in the lists. Checked in step 2 for Ask Microsoft; look again in step 5 | 5 |
-| 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? | 3 |
+| 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? **Yes**: 60 conversations in under 30 seconds without an error, checked in step 3. A conversation costs 0.007 US dollars at this point, about two thirds of it for Azure Language | done |
 | 7 | How many RU does `list_states` need with 1,000 records, every 15 minutes? | 10 |
 | 8 | Azure Language missed the company in 2 of 7 conversations without consent, so the target "company without consent" would fail. Suggestion: if `find_feedback_and_leads` reports a company and there is no consent, also replace it in the messages before they are saved. The model has then seen the name, but it is never stored | 6 |

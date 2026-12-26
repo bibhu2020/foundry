@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+import openai
 from azure.ai.textanalytics.aio import TextAnalyticsClient
 from azure.cosmos.aio import CosmosClient
 from azure.identity import DefaultAzureCredential
@@ -85,6 +86,11 @@ class UnusableAnswer(Exception):
     def __init__(self, usage: Usage):
         super().__init__("The model returned no usable answer")
         self.usage = usage
+
+
+def is_refused(error: Exception) -> bool:
+    """Whether the model's content filter refused the text. It would refuse it again each time."""
+    return isinstance(error, openai.BadRequestError) and error.code == "content_filter"
 
 
 async def ask(model, shape: type[BaseModel], system: str, human: str) -> tuple[BaseModel, Usage]:
