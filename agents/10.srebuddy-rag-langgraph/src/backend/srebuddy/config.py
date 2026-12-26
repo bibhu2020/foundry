@@ -8,7 +8,7 @@ from pathlib import Path
 import tiktoken
 from dotenv import load_dotenv
 
-PROJECT_DIR = Path(__file__).resolve().parents[3]  # src/backend/srebuddy/config.py -> 10.wiki-rag-langgraph
+PROJECT_DIR = Path(__file__).resolve().parents[3]  # src/backend/srebuddy/config.py -> 10.srebuddy-rag-langgraph
 REPO_ROOT = PROJECT_DIR.parents[1]
 
 

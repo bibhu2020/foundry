@@ -25,7 +25,7 @@ The code blocks are **pseudocode**: names, order and rules are meant exactly, sy
 ## 2. Files
 
 ```text
-10.wiki-rag-langgraph/
+10.srebuddy-rag-langgraph/
   README.md               set up, run, evaluate
   .gitignore              .drafts/  src/frontend/node_modules/
   src/                    all code
@@ -117,7 +117,7 @@ Run `terraform validate`, then a preview. A person approves the preview before `
 ### `config.py`
 
 ```python
-PROJECT_DIR = Path(__file__).resolve().parents[3]   # src/backend/srebuddy/config.py -> 10.wiki-rag-langgraph
+PROJECT_DIR = Path(__file__).resolve().parents[3]   # src/backend/srebuddy/config.py -> 10.srebuddy-rag-langgraph
 REPO_ROOT = PROJECT_DIR.parents[1]
 load_dotenv(REPO_ROOT / ".env")                                  # first choice
 load_dotenv(REPO_ROOT / ".azure" / default_azd_env() / ".env")   # fills gaps, never overrides

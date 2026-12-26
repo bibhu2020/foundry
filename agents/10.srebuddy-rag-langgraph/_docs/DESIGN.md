@@ -709,7 +709,7 @@ Locally, the only users are the developers, so the ratings mainly prove that the
 ## 13. Files
 
 ```text
-10.wiki-rag-langgraph/
+10.srebuddy-rag-langgraph/
   README.md             how to set up, run and evaluate it locally
   _docs/                PLAN.md, DESIGN.md, IMPLEMENTATION.md, SAMPLE_DATA.md
   data/
