@@ -219,7 +219,8 @@ def test_each_report_gets_its_own_figures(world):
     assert "Wanted most" in executive and "solved_percent" in executive
     for material in (feedback, gaps, risks):
         assert "Wanted most" not in material and "solved_percent" not in material and "by_intent" not in material
-    claims = "Claims checked: 2. Not found on the page that they cite: 2 claims, which cite 1 different pages."
+    claims = "Claims checked: 2 (single claims, not conversations). "
+    claims += "Not found on the page that they cite: 2 claims, which cite 1 different pages."
     start = "Overview, Ask Microsoft: 1 counted conversations."
     assert f"{start} Complaints: 1, suggestions: 2." in feedback
     assert f"{start} Missing topics: 1. {claims}" in gaps

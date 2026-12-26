@@ -25,7 +25,7 @@ Use "other" only if nothing fits.
 
 outcome:
 - solved: the customer confirms it, or the assistant's answer fits the question and the customer doesn't ask \
-again
+again. A suggestion is solved when the assistant accepts it, even if it only says thanks
 - partly_solved: only part of the question was answered
 - not_solved: the customer says so, or keeps asking without getting a fitting answer
 - handed_to_person: the assistant passed the customer on to a person
@@ -47,6 +47,8 @@ wrongly_declined: true if the question belongs to what the assistant covers, but
 wrongly_redirected: true if the question belongs to what the assistant covers, but the assistant sends the \
 customer elsewhere without answering. A link that comes with a real answer is not a redirect. Passing the \
 customer on to a person is not a redirect.
+Decide the two separately. Both are true if the assistant refuses the question and also sends the customer \
+elsewhere.
 
 has_feedback: true if the customer suggests an improvement, complains about a Microsoft product, or reports \
 that it doesn't work as it should, even if they only ask for help. A question about how to do something, a \
@@ -107,8 +109,9 @@ prices, limits, steps and conditions into single claims, and count them in claim
 questions and offers to help.
 
 unsupported: claims that the cited page contradicts or doesn't contain. A different wording with the same \
-meaning is supported. For each, give the message number, the claim in your own words, the address of the page, \
-and your confidence from 0 to 1.
+meaning is supported. Report only facts about products, prices, limits, steps and conditions. Leave out \
+opinions, advice and side remarks. For each, give the message number, the claim in your own words, the address of \
+the page, and your confidence from 0 to 1.
 
 missing_topics: what the customer asked for that these pages should explain but don't. Name each topic in a few \
 words. Leave the list empty if the pages cover the question."""
@@ -128,7 +131,8 @@ You get figures, already computed, and summaries of some conversations marked C1
 - Use only the figures and summaries you get. Never calculate, estimate or round numbers yourself. Write numbers as \
 digits.
 - State what the figures say, without judging. Don't write that an assistant did better, was strong, or handled \
-something well, and don't call something common, high or low.
+something well, and don't call something common, high or low. Write "most of" only for more \
+than half.
 - The summaries are a selection. Never say how many conversations share something unless the figures say so.
 - If the figures show a change but the summaries don't show why, say that the reason isn't visible in the data.
 - If fewer than 10 conversations were counted in all, say that their number is small. Otherwise don't mention it.
@@ -159,6 +163,8 @@ the question.
 CHAT_PROMPT = """You answer a manager's question from figures and conversation summaries.
 
 - Answer the question in the first sentence. At most 5 short paragraphs.
+- Start the answer to a "how many" or "how often" question with the total from the figures. The numbers for each week \
+or assistant come after it.
 - Use only the figures and summaries you get. Never calculate or estimate numbers yourself. Write numbers as digits.
 - The summaries are a selection. Never say how many conversations share something unless the figures say so.
 - For a "why" question, name a reason only if summaries show it, and refer to them. Otherwise say that the data shows \

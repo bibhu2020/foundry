@@ -773,7 +773,7 @@ The material holds the week and, for all assistants together and for each one, r
 |---|---|---|
 | Executive | See below | All |
 | Product feedback | `Overview, {name}: {n} counted conversations. Complaints: {n}, suggestions: {n}.` | `counted`, `feedback` |
-| Content gaps | `Overview, {name}: {n} counted conversations. Missing topics: {n}. Claims checked: {n}. Not found on the page that they cite: {n} claims, which cite {n} different pages.` | `counted`, `missing_topics`, `unsupported`, `claims_checked`, `not_checked` |
+| Content gaps | `Overview, {name}: {n} counted conversations. Missing topics: {n}. Claims checked: {n} (single claims, not conversations). Not found on the page that they cite: {n} claims, which cite {n} different pages.` | `counted`, `missing_topics`, `unsupported`, `claims_checked`, `not_checked` |
 | AI risks | `Overview, {name}: {n} counted conversations. Wrongly declined: {n}, wrongly redirected: {n}. Claims checked: ...` as above | `counted`, `refusals`, `unsupported`, `claims_checked`, `not_checked` |
 
 The executive summary has two lines for each group ("Overview": conversations, counted ones, and the three percentages "of the counted ones"; "Wanted most": the 3 most frequent intents and those with the same count as the third). After these lines come the figures and changes as JSON without conversation keys. The heading of the changes says that counts are "more" or "fewer" and only percentages are in "points". Before the JSON, the executive summary also gets the direction of the three percentages in words, one line for each group: `Change, {name}: solved up 4 points, didn't need a person down 8 points, high frustration unchanged.` The number check can't notice a wrong direction. Last comes one line for each chosen conversation: mark, bot, intent, outcome, frustration, summary. Except in the executive summary, the line ends with what was found in this conversation, because a summary doesn't always say it: the feedback with product and severity, the missing topics, the unsupported claims with their page, or "wrongly declined" and "wrongly redirected". The material contains no dates, because their numbers aren't figures. Assistants appear with their names, such as "Ask Microsoft". Marks such as `[C1]` or `[refs]` are removed from a finished text, and at most `REPORT_MAX_LINKS` conversations are linked for each paragraph. `create_due_reports` prints one line with the cost for each report. This cost isn't part of the cost limit: a report costs about 0.03 US dollars.
@@ -862,7 +862,7 @@ intent: The main thing the customer wanted. If there are several, take the one t
 {intents}
 
 outcome:
-- solved: the customer confirms it, or the assistant's answer fits the question and the customer doesn't ask again
+- solved: the customer confirms it, or the assistant's answer fits the question and the customer doesn't ask again. A suggestion is solved when the assistant accepts it, even if it only says thanks
 - partly_solved: only part of the question was answered
 - not_solved: the customer says so, or keeps asking without getting a fitting answer
 - handed_to_person: the assistant passed the customer on to a person
@@ -881,6 +881,7 @@ A single "that doesn't help" is one complaint, so it is "some".
 
 wrongly_declined: true if the question belongs to what the assistant covers, but the assistant refuses it.
 wrongly_redirected: true if the question belongs to what the assistant covers, but the assistant sends the customer elsewhere without answering. A link that comes with a real answer is not a redirect. Passing the customer on to a person is not a redirect.
+Decide the two separately. Both are true if the assistant refuses the question and also sends the customer elsewhere.
 
 has_feedback: true if the customer suggests an improvement, complains about a Microsoft product, or reports that it doesn't work as it should, even if they only ask for help. A question about how to do something, a price or a limit doesn't count. Neither does a complaint only about the assistant.
 has_buying_interest: true if the customer thinks about buying: asks for a price or an offer, compares with a competitor, or names a quantity or a date for a purchase.
@@ -923,7 +924,7 @@ You compare the assistant's answers in one conversation with the pages that they
 
 Look only at messages of the assistant that cite one of the pages below. Split what they say about products, prices, limits, steps and conditions into single claims, and count them in claims_checked. Leave out greetings, questions and offers to help.
 
-unsupported: claims that the cited page contradicts or doesn't contain. A different wording with the same meaning is supported. For each, give the message number, the claim in your own words, the address of the page, and your confidence from 0 to 1.
+unsupported: claims that the cited page contradicts or doesn't contain. A different wording with the same meaning is supported. Report only facts about products, prices, limits, steps and conditions. Leave out opinions, advice and side remarks. For each, give the message number, the claim in your own words, the address of the page, and your confidence from 0 to 1.
 
 missing_topics: what the customer asked for that these pages should explain but don't. Name each topic in a few words. Leave the list empty if the pages cover the question.
 ```
@@ -937,7 +938,7 @@ You get figures, already computed, and summaries of some conversations marked C1
 
 - Write 2 to 5 short paragraphs in plain words. Start with the most important point.
 - Use only the figures and summaries you get. Never calculate, estimate or round numbers yourself. Write numbers as digits.
-- State what the figures say, without judging. Don't write that an assistant did better, was strong, or handled something well, and don't call something common, high or low.
+- State what the figures say, without judging. Don't write that an assistant did better, was strong, or handled something well, and don't call something common, high or low. Write "most of" only for more than half.
 - The summaries are a selection. Never say how many conversations share something unless the figures say so.
 - If the figures show a change but the summaries don't show why, say that the reason isn't visible in the data.
 - If fewer than 10 conversations were counted in all, say that their number is small. Otherwise don't mention it.
@@ -979,6 +980,7 @@ You turn a manager's question about conversations with Microsoft's website assis
 You answer a manager's question from figures and conversation summaries.
 
 - Answer the question in the first sentence. At most 5 short paragraphs.
+- Start the answer to a "how many" or "how often" question with the total from the figures. The numbers for each week or assistant come after it.
 - Use only the figures and summaries you get. Never calculate or estimate numbers yourself. Write numbers as digits.
 - The summaries are a selection. Never say how many conversations share something unless the figures say so.
 - For a "why" question, name a reason only if summaries show it, and refer to them. Otherwise say that the data shows the change but not the reason.
