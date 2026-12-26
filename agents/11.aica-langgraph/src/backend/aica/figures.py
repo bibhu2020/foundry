@@ -68,6 +68,15 @@ def count_feedback(counted: list[dict]) -> list[dict]:
     return sort_rows(rows, "product", "type", "severity")
 
 
+def count_refusals(counted: list[dict]) -> list[dict]:
+    """How often a question was wrongly declined or redirected, and in which conversations. Always both rows."""
+    rows = []
+    for kind in ("wrongly_declined", "wrongly_redirected"):
+        keys = sorted(record["conversation_key"] for record in counted if record["labels"][kind])
+        rows.append({"kind": kind, "count": len(keys), "keys": keys})
+    return rows
+
+
 def count_buying(counted: list[dict]) -> dict:
     """In how many conversations there was each buying signal and each competitor."""
     conversations = 0
@@ -139,8 +148,7 @@ def compute_group(records: list[dict]) -> dict:
         "without_person_percent": percent(without_person, len(counted)),
         "solved_percent": percent(solved, len(counted)),
         "high_frustration_percent": percent(high_frustration, len(counted)),
-        "wrongly_declined": sum(label["wrongly_declined"] for label in labels),
-        "wrongly_redirected": sum(label["wrongly_redirected"] for label in labels),
+        "refusals": count_refusals(counted),
         "feedback": count_feedback(counted),
         "buying": count_buying(counted),
         **count_answers(counted),
@@ -162,7 +170,7 @@ def row_counts(rows: list[dict]) -> dict[str, int]:
     """A list as counts by name, such as "aks complaint high", so that it can be compared."""
     counts = {}
     for row in rows:
-        names = [row[field] for field in ("product", "type", "severity", "page") if field in row]
+        names = [row[field] for field in ("kind", "product", "type", "severity", "page") if field in row]
         counts[" ".join(names)] = row["count"]
     return counts
 

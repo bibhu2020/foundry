@@ -92,3 +92,15 @@ def test_second_draft(monkeypatch, answers, expected, calls):
         assert asked[1].startswith("material\n\nYour last draft had these problems.")
         assert asked[1].endswith("It is bad.")
         assert usage.input_tokens == 2
+
+
+def test_marks_in_a_sentence():
+    def found(text):
+        written = Written(paragraphs=[Paragraph(text=text, refs=["C1"])])
+        return checks.problems(written, {"1", "2"}, [], ["C1", "C2"], [])
+
+    assert found("C1 and C2 show these cases.") == [
+        "Paragraph 1 contains the mark C1. Marks belong only into refs.",
+        "Paragraph 1 contains the mark C2. Marks belong only into refs.",
+    ]
+    assert found("Two cases show this [C1, C2].") == []

@@ -61,7 +61,13 @@ def test_report(world):
     key = world.add("c-1")
     held = world.add("c-2", status="held")
     report = world.create()
-    assert report["texts"] == {"executive": [{"text": "Most asked for prices.", "keys": [key]}]}
+    nothing = [{"text": "Nothing to report this week.", "keys": []}]
+    assert report["texts"] == {
+        "executive": [{"text": "Most asked for prices.", "keys": [key]}],
+        "product_feedback": nothing,
+        "content_gaps": nothing,
+        "ai_risks": nothing,
+    }
     assert report["figures"]["all"]["counted"] == 1
     assert (report["changes"], report["left_out_texts"]) == (None, [])
     assert report["keys"] == sorted([key, held])
@@ -117,7 +123,7 @@ def test_second_draft(world):
     report = world.create()
     assert len(world.asked) == 2
     assert "The number 77 is not in the figures." in world.asked[1]
-    assert report["texts"] == {"executive": []}  # the second draft quotes the customer
+    assert report["texts"]["executive"] == []  # the second draft quotes the customer
     assert report["left_out_texts"] == ["executive"]
     assert report["figures"]["all"]["counted"] == 1
 
@@ -140,6 +146,125 @@ def test_chosen_conversations(monkeypatch):
     assert chosen == ["3", "5", "2", "4", "1"]
     monkeypatch.setattr(reports, "REPORT_MAX_SUMMARIES", 2)
     assert len(reports.choose_executive(records)) == 2
+
+
+COMPLAINT = {"product": "m365_family", "type": "complaint", "severity": "high", "text": "The setup stops"}
+WISH = {"product": "aks", "type": "suggestion", "severity": "low", "text": "A preview"}
+CLAIM = {"page": "https://a.example/m365-family", "claim": "Six people can share it"}
+GAP = {"product": "aks", "topic": "going back"}
+
+
+def make_answers(unsupported=(), missing_topics=()):
+    return {
+        "claims_checked": 2,
+        "not_checked": 0,
+        "unsupported": list(unsupported),
+        "missing_topics": list(missing_topics),
+    }
+
+
+def test_chosen_for_the_other_reports():
+    records = [
+        make_record("1"),
+        make_record("2", feedback=[WISH]),
+        make_record("3", feedback=[WISH, COMPLAINT]),
+        make_record("4", answers=make_answers([CLAIM])),
+        make_record("5", answers=make_answers([], [GAP])),
+        make_record("6", answers=make_answers()),
+        make_record("7", wrongly_declined=True),
+        make_record("8", wrongly_redirected=True),
+    ]
+
+    def chosen(name):
+        return [record["conversation_id"] for record in reports.REPORTS[name](records)]
+
+    assert chosen("product_feedback") == ["3", "2"]
+    assert chosen("content_gaps") == ["4", "5"]
+    assert chosen("ai_risks") == ["4", "7", "8"]
+
+
+def test_findings_in_the_material():
+    labels = make_record(
+        feedback=[COMPLAINT], answers=make_answers([CLAIM], [GAP]), wrongly_declined=True, wrongly_redirected=True
+    )["labels"]
+    claim = "claim not found on https://a.example/m365-family: Six people can share it"
+    assert reports.describe_findings("executive", labels) == []
+    assert reports.describe_findings("product_feedback", labels) == [
+        "complaint about Microsoft 365 Family, severity high: The setup stops"
+    ]
+    assert reports.describe_findings("content_gaps", labels) == [
+        "missing topic about Azure Kubernetes Service: going back",
+        claim,
+    ]
+    assert reports.describe_findings("ai_risks", labels) == [claim, "wrongly declined", "wrongly redirected"]
+
+
+def test_all_four_texts(world):
+    key = world.add("c-1", feedback=[COMPLAINT], answers=make_answers([CLAIM]))
+    report = world.create()
+    assert list(report["texts"]) == ["executive", "product_feedback", "content_gaps", "ai_risks"]
+    assert all(text == [{"text": "Most asked for prices.", "keys": [key]}] for text in report["texts"].values())
+    assert report["left_out_texts"] == []
+    assert sum("Found: complaint about Microsoft 365 Family" in material for material in world.asked) == 1
+
+
+def test_each_report_gets_its_own_figures(world):
+    world.add("c-0", week="2026-W50")
+    world.create("2026-W50")
+    world.asked.clear()
+    answers = make_answers([CLAIM, CLAIM], [GAP])
+    world.add("c-1", feedback=[COMPLAINT, WISH, WISH], answers=answers, wrongly_declined=True)
+    world.create()
+    executive, feedback, gaps, risks = world.asked
+    assert "Wanted most" in executive and "solved_percent" in executive
+    for material in (feedback, gaps, risks):
+        assert "Wanted most" not in material and "solved_percent" not in material and "by_intent" not in material
+    claims = "Claims checked: 2. Not found on the page that they cite: 2 claims, which cite 1 different pages."
+    start = "Overview, Ask Microsoft: 1 counted conversations."
+    assert f"{start} Complaints: 1, suggestions: 2." in feedback
+    assert f"{start} Missing topics: 1. {claims}" in gaps
+    assert f"{start} Wrongly declined: 1, wrongly redirected: 0. {claims}" in risks
+
+
+def test_changes_in_words(world):
+    world.add("c-0", week="2026-W50", outcome="not_solved")
+    world.add("c-1", "store-assistant", week="2026-W50")
+    world.create("2026-W50")
+    world.asked.clear()
+    world.add("c-2", frustration="high", outcome="handed_to_person", feedback=[WISH])
+    world.create()
+    executive, feedback = world.asked
+    assert (
+        "Change, All assistants: solved down 50 points, didn't need a person down 100 points, "
+        "high frustration up 100 points." in executive
+    )
+    assert "Change, Ask Microsoft: solved unchanged" in executive
+    assert "Change, Store Assistant: solved can't be compared" in executive
+    assert "Only percentages are in points" in feedback and "Change, All" not in feedback
+    assert reports.show_direction(-1) == "down 1 point"
+
+
+def test_a_number_from_another_report_is_wrong(world):
+    for number in range(3):
+        world.add(f"c-{number}", feedback=[COMPLAINT])
+    world.drafts = ["Good.", "Of these, 100% were solved."]  # right, but not a figure of this report
+    report = world.create()
+    assert "The number 100 is not in the figures." in world.asked[-1]
+    assert report["left_out_texts"] == []
+
+
+def test_digits_in_a_page_address():
+    figures = reports.compute([make_record("1", answers=make_answers([CLAIM]))])
+    names = reports.names_with_digits(WEEK, figures)
+    texts = (
+        "See https://a.example/m365-family.",
+        "See the m365-family page.",
+        "About m365_family.",
+        "Microsoft 365 apps",
+    )
+    for text in texts:
+        assert checks.wrong_numbers(text, set(), names) == []
+    assert checks.wrong_numbers("The 365 pages", set(), names) == ["365"]
 
 
 # --- when ---

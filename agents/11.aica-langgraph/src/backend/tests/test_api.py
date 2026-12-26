@@ -139,6 +139,7 @@ def test_open_report(world):
     add_report(world)
     found = client.get(f"/api/reports/{WEEK}").json()
     assert (found["week"], found["changed"], found["can_rebuild"]) == (WEEK, True, True)
+    assert found["products"]["aks"] == "Azure Kubernetes Service"
 
 
 def test_rebuild(world, monkeypatch):

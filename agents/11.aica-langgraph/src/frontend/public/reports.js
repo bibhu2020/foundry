@@ -1,6 +1,11 @@
 // The weekly reports.
 
-const TITLES = { executive: "Executive summary" };
+const PARTS = {
+  executive: "Executive summary",
+  product_feedback: "Product feedback",
+  content_gaps: "Content gaps",
+  ai_risks: "AI risks",
+};
 const LEFT_OUT = {
   review: "in review",
   held: "held back",
@@ -9,7 +14,8 @@ const LEFT_OUT = {
   removed: "removed",
 };
 
-async function showReport(week) {
+async function showReport(week, part) {
+  const shown = part in PARTS ? part : "executive";
   const { reports, waiting } = await request("/reports");
   const content = [element("h2", "", "Weekly report")];
   if (waiting) {
@@ -19,21 +25,58 @@ async function showReport(week) {
     return content;
   }
   const report = await request(`/reports/${week || reports[0].week}`);
-  content.push(makeWeekChoice(reports, report));
+  content.push(makeWeekChoice(reports, report, shown));
   if (report.changed) {
     content.push(element("p", "notice", "Results of this week have changed since the report was written."));
   }
-  for (const [name, paragraphs] of Object.entries(report.texts)) {
-    content.push(makeText(name, paragraphs, report.left_out_texts));
+  content.push(makeTabs(report.week, shown));
+  if (shown in report.texts) {
+    content.push(makeText(shown, report), ...makeTables(shown, report));
+  } else {
+    const advice = report.can_rebuild ? " Rebuild the report to add it." : "";
+    content.push(element("p", "notice", `This part didn't exist yet when the report was written.${advice}`));
   }
-  content.push(makeHealthBox(report));
-  content.push(makeBars("What customers wanted", "by_intent", report));
-  content.push(makeBars("Whether they got it", "by_outcome", report));
   content.push(element("p", "muted", describeLeftOut(report.figures.all)));
   return content;
 }
 
-function makeWeekChoice(reports, report) {
+// Links, so that "back" from a conversation returns to the same tab
+function makeTabs(week, shown) {
+  const links = Object.entries(PARTS).map(([name, title]) => {
+    const link = makeLink(`#reports/${week}/${name}`, title);
+    link.setAttribute("aria-current", name === shown ? "page" : "false");
+    return link;
+  });
+  const tabs = element("nav", "tabs", "", links);
+  tabs.setAttribute("aria-label", "Parts of the report");
+  return tabs;
+}
+
+function makeTables(name, report) {
+  const { products, figures } = report;
+  if (name === "product_feedback") {
+    const describe = ({ product, type, severity }) => `${products[product]}: ${type}, severity ${severity}`;
+    return [makeRows("Complaints and suggestions", "feedback", describe, report)];
+  }
+  const pages = makeRows("Pages behind claims that weren't found there", "unsupported", ({ page }) => page, report);
+  if (name === "content_gaps") {
+    const describe = ({ product, topics }) => `${products[product]}: ${topics.join("; ")}`;
+    return [makeRows("Topics missing on the pages", "missing_topics", describe, report), pages];
+  }
+  if (name === "ai_risks") {
+    const { claims_checked: checked, not_checked: notChecked } = figures.all;
+    const text = `Claims compared with their pages: ${checked}. Answers that couldn't be compared: ${notChecked}.`;
+    const refusals = makeRows("Declined or redirected without need", "refusals", ({ kind }) => words(kind), report);
+    return [refusals, pages, element("p", "muted", text)];
+  }
+  return [
+    makeHealthBox(report),
+    makeBars("What customers wanted", "by_intent", report),
+    makeBars("Whether they got it", "by_outcome", report),
+  ];
+}
+
+function makeWeekChoice(reports, report, shown) {
   const select = element("select");
   select.id = "week";
   for (const { week, start, end } of reports) {
@@ -43,7 +86,7 @@ function makeWeekChoice(reports, report) {
     select.append(option);
   }
   select.addEventListener("change", () => {
-    location.hash = `#reports/${select.value}`;
+    location.hash = `#reports/${select.value}/${shown}`;
   });
   const label = element("label", "", "Week");
   label.htmlFor = "week";
@@ -56,7 +99,7 @@ function makeWeekChoice(reports, report) {
 
 async function rebuild(week) {
   await request(`/reports/${week}/rebuild`, {});
-  if (location.hash === `#reports/${week}`) {
+  if (location.hash.startsWith(`#reports/${week}`)) {
     await showView("The report is up to date.");
   } else {
     location.hash = `#reports/${week}`;
@@ -70,23 +113,29 @@ function showDays(start, end) {
   return `${first} – ${last}`;
 }
 
-function makeText(name, paragraphs, leftOutTexts) {
-  const section = element("section", "text", "", [element("h3", "", TITLES[name] || words(name))]);
+function makeText(name, { texts, left_out_texts: leftOutTexts }) {
+  const section = element("section", "text", "", [element("h3", "", PARTS[name])]);
   if (leftOutTexts.includes(name)) {
     section.append(element("p", "notice", "The text didn't pass its checks, so only the figures are shown."));
   }
-  let number = 0;
-  for (const { text, keys } of paragraphs) {
+  let number = 1;
+  for (const { text, keys } of texts[name]) {
     const paragraph = element("p", "", text);
-    for (const key of keys) {
-      number += 1;
-      const link = makeLink(`#conversation/${key}`, `[${number}]`);
-      link.setAttribute("aria-label", `Conversation ${number}`);
-      paragraph.append(" ", link);
-    }
+    addLinks(paragraph, keys, number);
+    number += keys.length;
     section.append(paragraph);
   }
   return section;
+}
+
+// [1] [2] ..., starting with `first`
+function addLinks(place, keys, first = 1) {
+  keys.forEach((key, position) => {
+    const number = first + position;
+    const link = makeLink(`#conversation/${key}`, `[${number}]`);
+    link.setAttribute("aria-label", `Conversation ${number}`);
+    place.append(" ", link);
+  });
 }
 
 // The bots first, then both together
@@ -157,6 +206,37 @@ function makeBars(title, field, { figures, changes }) {
     return element("tr", "", "", [makeHead("row", words(name)), ...cells]);
   });
   return element("table", "bars", "", [element("caption", "", title), element("tbody", "", "", [head, ...rows])]);
+}
+
+// A list of the figures: what it is about, the count of each bot, and the conversations
+function makeRows(title, field, describe, { figures, changes }) {
+  const rows = figures.all[field];
+  const caption = element("caption", "", title);
+  if (rows.length === 0) {
+    const none = element("tr", "", "", [element("td", "", "None this week.")]);
+    return element("table", "", "", [caption, element("tbody", "", "", [none])]);
+  }
+  const groups = listGroups(figures).filter((group) => group !== "all");
+  const heads = [...groups.map(botName), "Conversations"].map((text) => makeHead("col", text));
+  const body = [element("tr", "", "", [element("td"), ...heads])];
+  for (const row of rows) {
+    const name = rowName(row);
+    const cells = groups.map((group) => {
+      const same = figures[group][field].find((other) => rowName(other) === name);
+      const cell = element("td", "", `${same ? same.count : 0} `);
+      cell.append(element("span", "change", changes ? showChange(changes[group]?.[field]?.[name] ?? 0) : ""));
+      return cell;
+    });
+    const links = element("td");
+    addLinks(links, row.keys);
+    body.push(element("tr", "", "", [makeHead("row", describe(row)), ...cells, links]));
+  }
+  return element("table", "rows", "", [caption, element("tbody", "", "", body)]);
+}
+
+// The name of a row in the changes, such as "aks complaint high"
+function rowName({ kind, product, type, severity, page }) {
+  return [kind, product, type, severity, page].filter(Boolean).join(" ");
 }
 
 function describeLeftOut({ left_out: leftOut, empty }) {

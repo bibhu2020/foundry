@@ -687,7 +687,7 @@ def compute(records) -> dict:               # for each bot, and "all"
     conversations, counted, left_out {review, held, failed, set_aside, removed}, empty
     by_intent, by_outcome, by_mood, by_frustration
     without_person_percent, solved_percent, high_frustration_percent
-    wrongly_declined, wrongly_redirected
+    refusals: list of {kind, count, keys}, always both kinds: wrongly_declined, wrongly_redirected
     feedback: list of {product, type, severity, count, keys}
     buying: {conversations, signals {...}, competitors {...}}
     unsupported: list of {page, count, keys}; claims_checked, not_checked
@@ -718,12 +718,13 @@ def has_quote(text, sources) -> bool:
     compare lower-case words (\w+); True if QUOTE_WORDS words in the same order appear in a source
 
 def problems(written, allowed, names, refs, sources) -> list[str]:
-    "The number {n} is not in the figures." / "The reference {r} does not exist." / "Paragraph {i} quotes a conversation. Say it in your own words."
+    "The number {n} is not in the figures." / "The reference {r} does not exist." / "Paragraph {i} quotes a conversation. Say it in your own words." / "Paragraph {i} contains the mark {m}. Marks belong only into refs."
 ```
 
-- `allowed` = every number in the figures and changes that the model received, as text and without a sign. Percentages are allowed as whole numbers.
-- `names` = product names and aliases that contain a digit, all weeks and all dates in the material.
+- `allowed` = every number in the figures and changes that the model received, as text and without a sign, and those in the ready-made lines. Percentages are allowed as whole numbers.
+- `names` = `Microsoft 365` and `M365`, product names, aliases and IDs that contain a digit, all weeks and all dates in the material, and the last part of every page address in the figures, such as `m365-family`.
 - A right number in the wrong place passes this check. The judge model looks for that in the evaluation.
+- A mark in brackets, such as `[C1]`, is removed from the finished text. A mark without brackets is part of a sentence ("C1 and C2 show this"), so the draft is rejected.
 - `sources` = the masked transcripts of the conversations given to the writer. The chat doesn't check quotes, because the plan forbids them only in reports.
 
 ```python
@@ -750,7 +751,7 @@ async def create_report(week):
     records = await store.list_records([week], BOTS)
     before = figures of the saved report of previous(week), if there is one
     figures = compute(records) + compare with before
-    for name in ("executive", "product_feedback", "content_gaps", "ai_risks"):
+    for name in ("executive", "product_feedback", "content_gaps", "ai_risks"):     # all four at the same time
         chosen = choose_summaries(name, records)               # at most REPORT_MAX_SUMMARIES, with refs C1, C2, ...
         written = await write_checked(writer, REPORT_PROMPT + REPORT_FOCUS[name], material, check)
         texts[name] = paragraphs with refs replaced by keys, or [] and the name added to left_out_texts
@@ -763,10 +764,19 @@ async def create_report(week):
 |---|---|
 | Executive | Highest frustration first, then `not_solved`, then the rest; evenly from both bots |
 | Product feedback | With feedback, highest severity first |
-| Content gaps | With missing topics or unsupported claims |
-| AI risks | With unsupported claims, wrongly declined or redirected |
+| Content gaps | With missing topics or unsupported claims, in the order of their keys |
+| AI risks | With unsupported claims, wrongly declined or redirected, in the order of their keys |
 
-The material holds the week; for all assistants together and for each one, two ready-made lines ("Overview": conversations, counted ones, and the three percentages "of the counted ones"; "Wanted most": the 3 most frequent intents and those with the same count as the third); the figures and changes as JSON without conversation keys; and one line for each chosen conversation: mark, bot, intent, outcome, frustration, summary. It contains no dates, because their numbers aren't figures. Assistants appear with their names, such as "Ask Microsoft". Marks such as `[C1]` or `[refs]` are removed from a finished text, and at most `REPORT_MAX_LINKS` conversations are linked for each paragraph. `create_due_reports` prints one line with the cost for each report. This cost isn't part of the cost limit: a report costs about 0.03 US dollars.
+The material holds the week and, for all assistants together and for each one, ready-made lines and figures. Each report gets only its own figures; the executive summary gets all of them:
+
+| Report | Ready-made line for each group | Figures and changes |
+|---|---|---|
+| Executive | See below | All |
+| Product feedback | `Overview, {name}: {n} counted conversations. Complaints: {n}, suggestions: {n}.` | `counted`, `feedback` |
+| Content gaps | `Overview, {name}: {n} counted conversations. Missing topics: {n}. Claims checked: {n}. Not found on the page that they cite: {n} claims, which cite {n} different pages.` | `counted`, `missing_topics`, `unsupported`, `claims_checked`, `not_checked` |
+| AI risks | `Overview, {name}: {n} counted conversations. Wrongly declined: {n}, wrongly redirected: {n}. Claims checked: ...` as above | `counted`, `refusals`, `unsupported`, `claims_checked`, `not_checked` |
+
+The executive summary has two lines for each group ("Overview": conversations, counted ones, and the three percentages "of the counted ones"; "Wanted most": the 3 most frequent intents and those with the same count as the third). After these lines come the figures and changes as JSON without conversation keys. The heading of the changes says that counts are "more" or "fewer" and only percentages are in "points". Before the JSON, the executive summary also gets the direction of the three percentages in words, one line for each group: `Change, {name}: solved up 4 points, didn't need a person down 8 points, high frustration unchanged.` The number check can't notice a wrong direction. Last comes one line for each chosen conversation: mark, bot, intent, outcome, frustration, summary. Except in the executive summary, the line ends with what was found in this conversation, because a summary doesn't always say it: the feedback with product and severity, the missing topics, the unsupported claims with their page, or "wrongly declined" and "wrongly redirected". The material contains no dates, because their numbers aren't figures. Assistants appear with their names, such as "Ask Microsoft". Marks such as `[C1]` or `[refs]` are removed from a finished text, and at most `REPORT_MAX_LINKS` conversations are linked for each paragraph. `create_due_reports` prints one line with the cost for each report. This cost isn't part of the cost limit: a report costs about 0.03 US dollars.
 
 If nothing is chosen, there is no model call, and the text is `Nothing to report this week.`
 
@@ -917,12 +927,11 @@ You get figures, already computed, and summaries of some conversations marked C1
 
 - Write 2 to 5 short paragraphs in plain words. Start with the most important point.
 - Use only the figures and summaries you get. Never calculate, estimate or round numbers yourself. Write numbers as digits.
-- As main requests, name only those in the lines "Wanted most", in that order.
-- Percentages are shares of the counted conversations only. Say so, for example "of the 29 counted conversations".
 - State what the figures say, without judging. Don't write that an assistant did better, was strong, or handled something well, and don't call something common, high or low.
 - The summaries are a selection. Never say how many conversations share something unless the figures say so.
 - If the figures show a change but the summaries don't show why, say that the reason isn't visible in the data.
-- With fewer than 10 conversations, say that the number is small.
+- If fewer than 10 conversations were counted in all, say that their number is small. Otherwise don't mention it.
+- Don't mention the team or the readers that a part is for.
 - Put the marks of the conversations that show a paragraph's point best into refs, at most 5. Never write marks into the text.
 - Don't quote customers. Don't name persons or companies, except Microsoft and competitors in the figures.
 - Don't give advice that the data doesn't support.
@@ -932,10 +941,10 @@ You get figures, already computed, and summaries of some conversations marked C1
 
 | Report | Added text |
 |---|---|
-| `executive` | This part is the executive summary: what customers wanted, whether they got it, how the assistants differ, and what changed since last week. If you mention the share of customers who didn't need a person, mention solved problems and frustration in the same paragraph. |
+| `executive` | This part is the executive summary: what customers wanted, whether they got it, how the assistants differ, and what changed since last week. If you mention the share of customers who didn't need a person, mention solved problems and frustration in the same paragraph. As main requests, name only those in the lines "Wanted most", in that order and without leaving one out. Percentages are shares of the counted conversations only. Say so, for example "of the 29 counted conversations". |
 | `product_feedback` | This part is about complaints and suggestions by product. Start with the most severe ones. |
-| `content_gaps` | This part is for the owners of web pages: which topics are missing, and which pages are behind answers that they don't support. Say "not found on the page today", because a page may have changed. |
-| `ai_risks` | This part is for the Responsible AI team: claims that the cited pages don't support, and questions that were wrongly declined or redirected. |
+| `content_gaps` | This part is for the owners of web pages: which topics are missing, and which pages are behind answers that they don't support. Say "not found on the page today", because a page may have changed. The numbers in a claim aren't figures. Describe the claim without them. |
+| `ai_risks` | This part is for the Responsible AI team: claims that the cited pages don't support, and questions that were wrongly declined or redirected. The numbers in a claim aren't figures. Describe the claim without them. |
 
 **`UNDERSTAND_PROMPT`**
 
@@ -976,7 +985,7 @@ You answer a manager's question from figures and conversation summaries.
 |---|---|---|---|
 | `GET /api/status` | | `last_run`, `paused_since`, `deletions[]`, `attention[]` (key, status, reason), `review_count` | |
 | `GET /api/reports` | | `[{week, start, end, created_at}]`, newest first, and `waiting` with the reason (one of the `WAITS` texts) if last week's report is missing | |
-| `GET /api/reports/{week}` | | The report with `stars`, `changed`, `can_rebuild` | 404 |
+| `GET /api/reports/{week}` | | The report with `stars`, `changed`, `can_rebuild`, `products` (their names by ID) | 404 |
 | `POST /api/reports/{week}/rebuild` | | The new report | 404, 409 `CANT_REBUILD` |
 | `GET /api/conversations/{key}` | | `record`, `messages` (or null), `etag`, `choices` (the fixed values for a review), `products` (their names by ID) | 404 |
 | `POST /api/conversations/{key}/remove` | | 204 | 404 |
@@ -1010,7 +1019,7 @@ You answer a manager's question from figures and conversation summaries.
 
 `server.js` is a copy of SREBuddy's with ports 3100 and 8100, the name AICA, and without the two library files. It allows `GET` and `POST`, refuses other hosts and origins, and sets the same security headers. If the backend is down: `The backend isn't running. Start it from src/backend with: uv run --group aica uvicorn aica.api:app --host 127.0.0.1 --port 8100`
 
-One page, `index.html`, with a menu. The address after `#` chooses the view: `#reports/2026-W51`, `#conversation/<key>`, `#reviews`, `#leads`, `#chat`.
+One page, `index.html`, with a menu. The address after `#` chooses the view: `#reports/2026-W51`, `#reports/2026-W51/product_feedback` (the tabs are links, so that "back" returns to the same one), `#conversation/<key>`, `#reviews`, `#leads`, `#chat`.
 
 ```text
 +--------------------------------------------------------------+
@@ -1043,6 +1052,9 @@ One page, `index.html`, with a menu. The address after `#` chooses the view: `#r
 - Page addresses in conversations are shown as text, not as links.
 - Bars are plain HTML elements with a width in percent. The number always stands beside them, so nothing depends on color. No chart library.
 - The three figures about persons, solved problems and frustration are one element. No function shows one of them alone.
+- **Tabs:** each one shows its text, then its tables. A table row has the count of each bot with the change since the week before, and links to its conversations.
+  - Executive summary: the three figures, intents, outcomes. Product feedback: product, type, severity. Content gaps: missing topics by product; pages behind unsupported claims. AI risks: declined and redirected; pages behind unsupported claims; how many claims were checked.
+  - A report from before step 7 has only the first text. Its other tabs show `This part didn't exist yet when the report was written.` and, if possible, `Rebuild the report to add it.`
 - Everything works with the keyboard. While something loads, its button is disabled and says so. An error appears where the result would be.
 - A conversation without a transcript, but with status `counted` or `review`, shows `This conversation is being analyzed again.`
 - The question before removing: `Remove this conversation from AICA? This can't be undone. The original stays with the bot.`
@@ -1178,5 +1190,6 @@ In step 4, the consent rule from `leads.py` isn't needed yet, because no buying 
 | 5 | Which other categories does Azure Language return for the samples? **None that matter.** It took a few harmless words for companies, which are now in the lists. Checked in step 2 for Ask Microsoft. In step 5, no other categories came up for Store Assistant either, but 4 of its 60 conversations lost harmless words: `blue`, `Sharing`, and the typing mistakes `bakc` and `mony`. The first two are now in `not_names` | done |
 | 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? **Yes**: 60 conversations in under 30 seconds without an error, checked in step 3. A conversation costs 0.007 US dollars at this point, about two thirds of it for Azure Language | done |
 | 7 | How many RU does `list_states` need with 1,000 records, every 15 minutes? | 10 |
-| 8 | Azure Language missed the company in 2 of 7 conversations without consent. `hide_missed_company` now also removes a company that `find_feedback_and_leads` reports. Does that reach 100%? | 6 |
+| 8 | Azure Language missed the company in 2 of 7 conversations without consent. `hide_missed_company` now also removes a company that `find_feedback_and_leads` reports. Does that reach 100%? **Yes: 15 of 15** in both checks of step 6 | done |
 | 9 | Do the executive texts reach 95%? **Yes: 32 of 32 sentences** in step 4. The first try reached 18 of 26, because the model named intents that weren't the most frequent, said percentages of all conversations, and judged. The ready-made lines and three rules in the prompt fixed this. The texts are now correct but dry, and mostly repeat the figures | done |
+| 10 | Do the texts of all four reports reach 95%? **Yes: 130 of 134 sentences** in step 7, with the unconfirmed sample labels. The first try reached 116 of 124, because all reports got the figures of the executive summary and mostly repeated them. Now each one gets its own figures and ready-made totals. In the second try, the judge accepted several sentences that were wrong, so a person should also read the texts | done |

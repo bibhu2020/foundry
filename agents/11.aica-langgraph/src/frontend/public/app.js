@@ -161,20 +161,20 @@ function showProblems(problems) {
 
 const VIEWS = { reports: showReport, conversation: showConversation, reviews: showReviews };
 
-// The address after # chooses the page, for example #reports/2026-W51
+// The address after # chooses the page, for example #reports/2026-W51/ai_risks
 async function showView(note = "") {
-  const [name, id] = location.hash.slice(1).split("/");
+  const [name, id, part] = location.hash.slice(1).split("/");
   const show = VIEWS[name] || showReport;
   lastShown += 1;
   const number = lastShown;
   view.replaceChildren(element("p", "muted", "Loading…"));
   for (const link of document.querySelectorAll("nav a")) {
-    link.toggleAttribute("aria-current", link.hash === `#${name || "reports"}`);
+    link.setAttribute("aria-current", link.hash === `#${name || "reports"}` ? "page" : "false");
   }
   showAttention();
   let content;
   try {
-    content = await show(id);
+    content = await show(id, part);
   } catch (error) {
     content = [element("p", "failure", error.message)];
   }
