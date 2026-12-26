@@ -185,3 +185,24 @@ def test_what_a_run_leaves(containers, clock):
     assert not any("ttl" in item for (_, id), item in containers["runs"].items.items() if id != "run-r1")
     run(store.delete_pause("real"), store.delete_pause("real"), store.delete_deletion("real", "ask-microsoft"))
     assert set(containers["runs"].items) == {("real", "run-r1"), ("real", "checkpoint-ask-microsoft")}
+
+
+# --- ratings ---
+
+
+def test_rating_again_replaces_it(containers):
+    rating = {"kind": "report", "target": "2026-W51", "stars": 2}
+    run(store.save_rating("me", rating), store.save_rating("me", rating | {"stars": 5}))
+    run(store.save_rating("you", rating))
+    assert asyncio.run(store.read_stars("me", "report", "2026-W51")) == 5
+    assert asyncio.run(store.read_stars("you", "report", "2026-W51")) == 2
+    assert asyncio.run(store.read_stars("me", "report", "2026-W50")) is None
+    assert containers["ratings"].items["me", "report-2026-W51"]["ttl"] == 90 * DAY
+
+
+def test_low_ratings(containers, clock):
+    for number, stars in enumerate([1, 3, 2, 5], start=1):
+        run(store.save_rating("me", {"kind": "report", "target": f"2026-W0{number}", "stars": stars}))
+        clock.time += timedelta(days=1)
+    found = asyncio.run(store.list_low_ratings(2))
+    assert [rating["target"] for rating in found] == ["2026-W03", "2026-W01"]

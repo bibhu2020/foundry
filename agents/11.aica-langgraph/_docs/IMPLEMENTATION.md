@@ -327,7 +327,7 @@ async def mask(conversation) -> Masked:
     if not conversation.may_contact: the same for companies with "[COMPANY]"; companies = []
     return Masked(...)
 
-async def mask_text(text) -> str           # one text, no consent; for ratings, written in step 9
+async def mask_text(text) -> str           # one text, no consent; for ratings. Uses mask with a single message
 ```
 
 If consent was given, spans tagged `[COMPANY]` aren't replaced.
@@ -395,7 +395,7 @@ def remaining_seconds(until) -> int: max(1, seconds from now to until)      # ev
 async def list_states(bot) -> dict[key, dict]    # conversation_key, conversation_id, status, reason, hash, attempts, may_contact, reviewed_by, ended_at
 async def read_record(key), read_transcript(key)
 async def list_records(weeks, bots) -> list[dict]        # full records of these weeks, all statuses, ordered by key
-async def list_for_review(), list_leads(), list_attention()
+async def list_leads(bots)                               # counted, may_contact true, with a score
 ```
 
 ### Saving a conversation
@@ -450,7 +450,7 @@ async def save_review(record, labels, user_id) -> bool:      # record as it was 
     replace the record with if_match_etag: labels, status "counted", reason "", reviewed_by, reviewed_at; False on 409, 412 and 404
 async def list_records(weeks, bots), list_by_status(statuses, bots), list_weeks(bots)
 async def read_report(week), list_reports() (id, created_at), save_report(report)
-async def save_rating(user_id, rating), read_stars(user_id, ids), list_low_ratings()
+async def save_rating(user_id, rating), read_stars(user_id, kind, target), list_low_ratings(most_stars)
 ```
 
 `local_user_id()` is the same as in SREBuddy's `store.py`.
@@ -1002,7 +1002,7 @@ You answer a manager's question from figures and conversation summaries.
 | `POST /api/conversations/{key}/remove` | | 204 | 404 |
 | `GET /api/reviews` | | Records with status `review`, oldest first | |
 | `POST /api/reviews/{key}` | `etag`, `labels` | 204 | 404, 409 `CHANGED`, 422 |
-| `GET /api/leads` | | `[{key, company, score, signals, product, competitors, ended_at}]`, highest score first | |
+| `GET /api/leads` | | `[{key, company, score, signals, product, competitors, ended_at}]`, highest score first, then newest. `product` is its name, `company` can be null | |
 | `POST /api/chat` | `question` (1 to 2,000 characters), `history` (at most 3) | `answer_id`, `paragraphs`, `figures`, `notes`, `conversations`, `products` | 422, 503 |
 | `POST /api/ratings` | `kind`, `target`, `stars` 1–5; for an answer also `question`, `answer`, `conversation_keys` | 204 | 404, 422, 503 |
 
@@ -1011,7 +1011,7 @@ You answer a manager's question from figures and conversation summaries.
 - A review works only for the status `review`. The page never gets the ID of the person who reviewed, only `reviewed`.
 - An unexpected error is caught in the same place as other hosts, and logged with its type and place but not its message. The web server itself would log the message, which can contain text.
 - **Leads:** the query needs `status = "counted"`, `may_contact = true` and a score. All three are checked again in code.
-- **Ratings:** question and answer go through `mask_text` first. If that fails, nothing is saved.
+- **Ratings:** `kind` decides which other fields are needed. A report must exist. For an answer, `target` is its `answer_id`, `answer` its text (at most 10,000 characters) and `conversation_keys` its `conversations`. If one of these was deleted or removed meanwhile, the answer is 404: the rating would keep a copy that no later deletion reaches. Question and answer go through `mask_text` first. If that or saving fails, nothing is saved, and the text is `NOT_SAVED`.
 
 | Name | Text |
 |---|---|
@@ -1052,11 +1052,11 @@ One page, `index.html`, with a menu. The address after `#` chooses the view: `#r
 
 | File | Functions |
 |---|---|
-| `app.js` | `request(path, body)`, `element(tag, className, text, children)`, `makeButton(text, busyText, action)`, `showView()`, `showAttention()`, `makeStars(kind, target, extra)` |
+| `app.js` | `request(path, body)`, `element(tag, className, text, children)`, `makeButton(text, busyText, action)`, `showView()`, `showAttention()`, `makeStars(rating)` (`kind`, `target`, the current `stars`, and for an answer its texts and keys) |
 | `reports.js` | Week list, four tabs, figures, bars, rebuild |
 | `conversation.js` | Messages beside the labels. Choosing a label marks its messages. Remove, after a question |
 | `reviews.js` | The list; under `#reviews/<key>` a form with one choice per label beside the messages; Confirm |
-| `leads.js` | Table |
+| `leads.js` | Table: company, score, signals, product, competitors, end, and a link with the bot's name and conversation ID, because sales finds the customer through it |
 | `chat.js` | Question, answer with links, figures that can be opened. Keeps the last 3 questions and answers in a variable |
 
 - **Every text goes in through `textContent`,** never `innerHTML`. Conversations can contain code.
@@ -1066,6 +1066,7 @@ One page, `index.html`, with a menu. The address after `#` chooses the view: `#r
 - **Tabs:** each one shows its text, then its tables. A table row has the count of each bot with the change since the week before, and links to its conversations.
   - Executive summary: the three figures, intents, outcomes. Product feedback: product, type, severity. Content gaps: missing topics by product; pages behind unsupported claims. AI risks: declined and redirected; pages behind unsupported claims; how many claims were checked.
   - A report from before step 7 has only the first text. Its other tabs show `This part didn't exist yet when the report was written.` and, if possible, `Rebuild the report to add it.`
+- **Stars** are five buttons, so Tab and Enter work and nothing is saved by moving between them. Choosing again replaces the rating. A report shows the stars from the database, an answer only as long as the page is open.
 - Everything works with the keyboard. While something loads, its button is disabled and says so. An error appears where the result would be.
 - A conversation without a transcript, but with status `counted` or `review`, shows `This conversation is being analyzed again.`
 - The question before removing: `Remove this conversation from AICA? This can't be undone. The original stays with the bot.`

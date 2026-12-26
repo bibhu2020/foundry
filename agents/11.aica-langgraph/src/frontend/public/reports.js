@@ -37,6 +37,7 @@ async function showReport(week, part) {
     content.push(element("p", "notice", `This part didn't exist yet when the report was written.${advice}`));
   }
   content.push(element("p", "muted", describeLeftOut(report.figures.all)));
+  content.push(makeStars({ kind: "report", target: report.week, stars: report.stars }));
   return content;
 }
 

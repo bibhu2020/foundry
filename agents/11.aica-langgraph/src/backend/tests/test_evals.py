@@ -4,7 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 from aica.clients import Usage
-from evals import chat, labels
+from evals import chat, labels, ratings
 
 
 def make_case(known, reported, stored=None, texts=(), **label):
@@ -162,3 +162,14 @@ def test_wrong_links():
     assert wrong("a") == []
     assert wrong("a", "b", "c") == ["b", "c"]
     assert wrong() == ["no links"]
+
+
+# --- ratings ---
+
+
+def test_describe_rating():
+    rating = {"kind": "report", "target": "2026-W51", "stars": 1, "rated_at": "2026-12-21T12:00:00+00:00"}
+    assert ratings.describe(rating) == "1 of 5 stars, 2026-12-21: report for 2026-W51"
+    answer = {"kind": "answer", "question": "Why?", "answer": "Because.", "conversation_keys": ["a_1", "a_2"]}
+    text = ratings.describe(rating | answer)
+    assert "Question: Why?" in text and "Answer: Because." in text and "a_1, a_2" in text

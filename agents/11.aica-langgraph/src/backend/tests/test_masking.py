@@ -150,3 +150,10 @@ def test_error_of_the_service(monkeypatch):
         mask(monkeypatch, ["Dana Whitfield"], {})
     assert "Dana" not in str(error.value)
     assert error.value.usage.language_records == 1
+
+
+def test_single_text(monkeypatch):
+    monkeypatch.setattr(masking, "language", FakeLanguage({"Dana Whitfield": "Person", "Fabrikam": "Organization"}))
+    text = "Did Dana Whitfield of Fabrikam write? Dana's order is MS-4471-88213."
+    masked = asyncio.run(masking.mask_text(text))
+    assert masked == "Did [PERSON] of [COMPANY] write? [PERSON]'s order is [ACCOUNT_OR_ORDER]."

@@ -89,6 +89,7 @@ h1 {
 
 nav {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
 }
 
@@ -164,6 +165,55 @@ select {
 
 .action .failure:not(:empty) {
   margin-left: 0.6rem;
+}
+
+.stars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  margin: 1rem 0;
+}
+
+.stars button {
+  min-width: 2rem;
+  padding: 0;
+  border: 0;
+  color: var(--main);
+  background: none;
+  font-size: 1.5rem;
+  line-height: 2rem;
+  cursor: pointer;
+}
+
+.stars button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.stars span {
+  margin-right: 0.5rem;
+}
+
+.stars button + span {
+  margin-left: 0.5rem;
+}
+
+/* A table that can be wider than a phone */
+.wide {
+  overflow-x: auto;
+}
+
+.wide table {
+  min-width: 56rem;
+  margin: 0;
+}
+
+.wide th[scope="row"] {
+  width: auto;
+}
+
+.wide a {
+  white-space: nowrap;
 }
 
 /* Reports */
@@ -443,5 +493,9 @@ button.label[aria-pressed="true"] {
 
   th[scope="row"] {
     width: auto;
+  }
+
+  .bars tr:first-child td {
+    width: 40%;
   }
 }
