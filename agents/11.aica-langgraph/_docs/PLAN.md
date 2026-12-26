@@ -47,7 +47,7 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 | Handed to a person | The bot passed the customer on to a person |
 | No clear result | The customer left after a poor or missing answer, without saying anything |
 
-**Wrongly declined or redirected:** the question belongs to the bot's subject, but the bot refuses it or sends the customer elsewhere without answering. Ask Microsoft covers Azure and Microsoft's cloud products. Store Assistant covers products, orders and returns in the Microsoft Store.
+**Wrongly declined or redirected:** the question belongs to the bot's subject, but the bot refuses it or sends the customer elsewhere without answering. Passing the customer on to a person doesn't count as wrongly redirected. Ask Microsoft covers Azure and Microsoft's cloud products. Store Assistant covers products, orders and returns in the Microsoft Store.
 
 **Frustration**
 
