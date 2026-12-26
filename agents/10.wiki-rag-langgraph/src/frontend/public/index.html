@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>SREBuddy</title>
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="marked.js" defer></script>
+    <script src="purify.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <button id="toggle-list" type="button" aria-expanded="false" aria-controls="sidebar">Conversations</button>
+      <h1>SREBuddy</h1>
+    </header>
+
+    <nav id="sidebar" aria-label="Conversations">
+      <button id="new-conversation" type="button">New conversation</button>
+      <h2>Earlier</h2>
+      <p id="list-message"></p>
+      <ul id="conversations"></ul>
+    </nav>
+
+    <main>
+      <section id="welcome">
+        <h2>What is going wrong?</h2>
+        <p>
+          Ask about Meridian, StockAdvisor, JobSearch, Northwind or the AgenticAI apps. Answers come only from the wiki
+          and SharePoint, with links to the documents.
+        </p>
+      </section>
+      <div id="messages"></div>
+      <form id="question-form">
+        <p id="progress" aria-live="polite"></p>
+        <label for="question">Your question</label>
+        <div class="ask">
+          <textarea id="question" rows="2" maxlength="8000" required></textarea>
+          <button id="ask" type="submit">Ask</button>
+        </div>
+        <p class="note">Check commands before you run them. Never paste passwords or keys.</p>
+      </form>
+    </main>
+  </body>
+</html>

@@ -296,6 +296,20 @@ async def read_ratings(user_id: str, answer_ids: list[str]) -> dict[str, int]:
     return {item["id"]: item["stars"] async for item in items}
 
 
+# --- for the ratings report: all users ---
+
+
+async def list_all_counts() -> list[dict]:
+    """The number of answers in each conversation, by outcome and code version."""
+    items = conversations.query_items("SELECT VALUE c.counts FROM c WHERE c.type = 'conversation'")
+    return [item async for item in items]
+
+
+async def list_all_ratings() -> list[dict]:
+    """Every rating that hasn't expired."""
+    return [item async for item in ratings.query_items("SELECT * FROM c")]
+
+
 # --- user ---
 
 
