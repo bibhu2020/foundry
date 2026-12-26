@@ -197,7 +197,7 @@ resource "azapi_resource" "search_connection" {
       category      = "CognitiveSearch"
       target        = local.search_endpoint
       authType      = "AAD"
-      isSharedToAll = true
+      isSharedToAll = false
       metadata = {
         ApiType    = "Azure"
         ResourceId = azurerm_search_service.search.id
@@ -283,6 +283,58 @@ resource "azurerm_cosmosdb_sql_container" "srebuddy_ratings" {
   partition_key_paths   = ["/user_id"]
   partition_key_version = 2
   default_ttl           = 2592000 # 30 days after the last change
+}
+
+# AICA (agents/11.aica-langgraph). They share the database's throughput.
+# Partition keys can't be changed later without recreating the container.
+resource "azurerm_cosmosdb_sql_container" "aica_source" {
+  name                  = "aica-source"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/bot"]
+  partition_key_version = 2
+  # No default_ttl: sample conversations stay until the loader replaces them
+}
+
+resource "azurerm_cosmosdb_sql_container" "aica_conversations" {
+  name                  = "aica-conversations"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/conversation_key"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
+resource "azurerm_cosmosdb_sql_container" "aica_runs" {
+  name                  = "aica-runs"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/scope"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
+resource "azurerm_cosmosdb_sql_container" "aica_reports" {
+  name                  = "aica-reports"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/year"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
+resource "azurerm_cosmosdb_sql_container" "aica_ratings" {
+  name                  = "aica-ratings"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/user_id"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
 }
 
 # =====================================================================
