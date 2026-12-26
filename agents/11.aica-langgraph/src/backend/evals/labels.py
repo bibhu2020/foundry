@@ -26,7 +26,7 @@ MAX_LEFT_OUT = 0.20  # on the review list, or held back
 MAX_MINUTES = 45  # from the end of a conversation to its result
 
 NOT_CHECKED = (
-    "{count} of {total} labels aren't confirmed by a person, so labels aren't compared. "
+    "NOT MEASURED label targets: {count} of {total} labels aren't confirmed by a person, so none are compared. "
     'Read them (python -m samples.make --show), and set "checked" to true in data/_eval/labels.jsonl.'
 )
 
@@ -219,7 +219,9 @@ def check_time_and_cost(cases: list[Case]) -> bool:
     tokens_out = sum(usage.output_tokens for usage in usages) / len(cases)
     print(f"Cost: {cost:.2f} US dollars, {cost / len(cases):.4f} per conversation")
     print(f"Tokens per conversation: {tokens_in:.0f} in, {tokens_out:.0f} out")
-    print(f"{'ok    ' if minutes < MAX_MINUTES else 'MISSED'} longest time to a result: {minutes:.1f} minutes")
+    print(
+        f"{'ok    ' if minutes < MAX_MINUTES else 'MISSED'} longest time to a result: {minutes:.1f} minutes, target {MAX_MINUTES}"
+    )
     return minutes < MAX_MINUTES
 
 

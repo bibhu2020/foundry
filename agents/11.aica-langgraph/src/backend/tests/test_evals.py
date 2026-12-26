@@ -4,7 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 from aica.clients import Usage
-from evals import chat, labels, ratings
+from evals import chat, labels, ratings, report
 
 
 def make_case(known, reported, stored=None, texts=(), **label):
@@ -173,3 +173,28 @@ def test_describe_rating():
     answer = {"kind": "answer", "question": "Why?", "answer": "Because.", "conversation_keys": ["a_1", "a_2"]}
     text = ratings.describe(rating | answer)
     assert "Question: Why?" in text and "Answer: Because." in text and "a_1, a_2" in text
+
+
+# --- the whole report ---
+
+
+def test_measures_of_a_part():
+    output = "Cost: 1.00\nok     intent: 110 of 120 (91.7%), target 85%\nMISSED mood: 3 of 10 (30.0%), target 85%\nEnd"
+    found = report.find_measures("labels", output, 1)
+    assert found == output.splitlines()[1:3]
+
+
+def test_part_without_targets():
+    assert report.find_measures("tests", "....\n382 passed", 0) == ["ok     tests: 382 passed"]
+    assert report.find_measures("tests", "..F.\n1 failed", 1) == ["FAILED tests: 1 failed"]
+
+
+def test_part_that_stops_is_not_overlooked():
+    output = "ok     figures: 5 of 5 (100.0%), target 100%\nTraceback\nValueError"
+    assert report.find_measures("weekly", output, 1)[-1] == "FAILED weekly: ValueError"
+    assert report.find_measures("weekly", "", 1) == ["FAILED weekly: no output"]
+
+
+def test_unconfirmed_labels_are_not_overlooked():
+    line = labels.NOT_CHECKED.format(count=1, total=120)
+    assert report.find_measures("labels", line, 1) == [line]

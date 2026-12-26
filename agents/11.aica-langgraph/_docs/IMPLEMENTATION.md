@@ -1105,7 +1105,13 @@ Shifts all dates by the same number of whole weeks so that week 4 is the last co
 
 ## 17. Evaluation (`evals/`)
 
-`python -m evals.report` runs all parts, prints each target with its result and the number of cases, writes the mistakes to `.results/<time>.json`, and returns an error code if a target is missed. Each part can be run alone. Results contain only made-up data.
+`python -m evals.report` runs all parts, prints each target with its result and the number of cases, writes the measures and mistakes to `.results/<time>.json`, and returns an error code if a target is missed. Each part can be run alone. Results contain only made-up data.
+
+- **Parts:** `tests` (the unit tests), `collecting`, `labels`, `weekly`, `chat`. Part names as arguments run only those, for example `python -m evals.report tests collecting`, which costs nothing.
+- **Each part is a program of its own,** because parts replace functions while they run and close the Azure clients at the end.
+- `tests`, `collecting` and `labels` run at the same time. `weekly` follows, because it shares the model limit with `labels`. `chat` runs alone, because it measures time.
+- A measure is a line of a part that starts with `ok`, `MISSED` or `NOT MEASURED` and contains `target`. A part that stops with an error gets the line `FAILED`, so it can't be overlooked.
+- Two targets of the plan aren't measured by a program. The report names them at the end: pages and ratings in the browser, and that Store Assistant was added without changing the analysis (step 5).
 
 ### `labels.py`
 
