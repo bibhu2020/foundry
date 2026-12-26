@@ -100,6 +100,15 @@ dependencies = [
 ]
 
 [package.dev-dependencies]
+aica = [
+    { name = "aiohttp" },
+    { name = "azure-ai-textanalytics" },
+    { name = "azure-cosmos" },
+    { name = "fastapi" },
+    { name = "pytest" },
+    { name = "tiktoken" },
+    { name = "uvicorn" },
+]
 dev = [
     { name = "ruff" },
 ]
@@ -138,6 +147,15 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
+aica = [
+    { name = "aiohttp", specifier = ">=3.14" },
+    { name = "azure-ai-textanalytics", specifier = ">=5.4.0,<6" },
+    { name = "azure-cosmos", specifier = ">=4.17.2,<5" },
+    { name = "fastapi", specifier = ">=0.168.5,<1" },
+    { name = "pytest", specifier = ">=9.2,<10" },
+    { name = "tiktoken", specifier = ">=0.14,<1" },
+    { name = "uvicorn", specifier = ">=0.54" },
+]
 dev = [{ name = "ruff", specifier = ">=0.8" }]
 srebuddy = [
     { name = "aiohttp", specifier = ">=3.14" },
@@ -512,6 +530,30 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/6d/f2/b9bfee9089a0744663dabb9d1415db2facf4113a9cd2c51b572da2297715/azure_ai_projects-2.11.0.tar.gz", hash = "sha256:eda340da7cabffd0b05b4b5bb8c6c8a5b7a5a8fca495785a1097f2fec8c153f8", size = 1400166, upload-time = "2026-11-13T00:05:19.016Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/65/90/9b5aef3eb12d8a18d698150764da5eb5a7193a8345db493bb891563f9511/azure_ai_projects-2.11.0-py3-none-any.whl", hash = "sha256:add3f4cc37724abbc3bae4fe2bcfa2b11bd70fc19bc1f1fc68c453532b05c393", size = 692845, upload-time = "2026-11-13T00:05:21.202Z" },
+]
+
+[[package]]
+name = "azure-ai-textanalytics"
+version = "5.4.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "azure-common" },
+    { name = "azure-core" },
+    { name = "isodate" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/0a/85/527ebdb0a64fcc9453aedb5e9217fdc362c9bb1b712f0f7de1b52f133c53/azure_ai_textanalytics-5.4.0.tar.gz", hash = "sha256:5cadfdcd187fabcd75777c9b1d0472ac82898e803712b6dd043c7ae4d017b4e0", size = 378091, upload-time = "2026-03-05T08:00:34.774Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/b6/4f/1b618418ebd04bd2896b5f92881343ef960ddcc01fc12f4bd2c87c35cae2/azure_ai_textanalytics-5.4.0-py3-none-any.whl", hash = "sha256:1e36b1a0c67f274d62b5e37d999d3414cc8dfc70f09c2e6e67905c05723787c9", size = 300247, upload-time = "2026-03-05T08:00:36.616Z" },
+]
+
+[[package]]
+name = "azure-common"
+version = "1.1.28"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/3e/71/f6f71a276e2e69264a97ad39ef850dca0a04fce67b12570730cb38d0ccac/azure-common-1.1.28.zip", hash = "sha256:4ac0cd3214e36b6a1b6a442686722a5d8cc449603aa833f3f0f40bda836704a3", size = 20914, upload-time = "2022-02-03T19:39:44.373Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/62/55/7f118b9c1b23ec15ca05d15a578d8207aa1706bc6f7c87218efffbbf875d/azure_common-1.1.28-py2.py3-none-any.whl", hash = "sha256:5c12d3dcf4ec20599ca6b0d3e09e86e146353d443e7fcc050c9a19c1f9df20ad", size = 14462, upload-time = "2022-02-03T19:39:42.417Z" },
 ]
 
 [[package]]
