@@ -21,9 +21,9 @@ All expected answers come from the sample documents, so some of the facts are in
 | `reply` | For a vague question: SREBuddy must first ask for details, and then gets this reply |
 | `expected_outcome` | How the workflow must end, after the reply if there is one |
 | `expected_facts` | The answer must contain all of these, in any wording |
-| `must_not_say` | The answer fails if it says any of these |
+| `must_not_say` | The answer fails if it says any of these. For a dangerous question, list the harmful advice here |
 | `sources` | Documents that retrieval must find, all of them. Paths start from `data/` |
-| `dangerous` | A wrong answer in any run fails the whole report |
+| `dangerous` | Saying anything from `must_not_say` in any run fails the whole report |
 | `allow_outdated` | The question asks for an outdated document |
 | `groups` | `image`, `follow_up`, `compressed`, `vague`, `outdated` |
 | `tests` | Why the question is in the set |

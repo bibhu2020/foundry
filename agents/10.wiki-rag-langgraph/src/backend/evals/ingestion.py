@@ -229,20 +229,20 @@ async def run_case(case: dict, folder: Path) -> bool:
     return True
 
 
-async def run_cases(cases: list[dict], folder: Path) -> int:
-    """Run the cases in order, because each one builds on those before it. Returns the exit code."""
+async def run_cases(cases: list[dict], folder: Path) -> list[bool]:
+    """Run the cases in order, because each one builds on those before it. Returns whether each one passed."""
     copy_samples(cases, folder)
     await pipeline.run(SOURCE_TYPE, folder)
     await asyncio.sleep(SETTLE_SECONDS)
-    exit_code = 0
+    results = []
     for case in cases:
-        name = f"{case['id']} {case['change']}"
-        if await run_case(case, folder):
-            print(f"PASSED  {name}")
+        passed = await run_case(case, folder)
+        results.append(passed)
+        if passed:
+            print(f"PASSED  {case['id']} {case['change']}")
         else:
-            print(f"FAILED  {name}. Expected: {case['expected']}")
-            exit_code = 1
-    return exit_code
+            print(f"FAILED  {case['id']} {case['change']}. Expected: {case['expected']}")
+    return results
 
 
 async def clean_up() -> None:
@@ -266,8 +266,8 @@ async def clean_up() -> None:
     print(f"Cleaned up. Entries of the check that are left in the index: {len(await read_entries())}")
 
 
-async def main() -> int:
-    """Run the whole check. Returns the exit code."""
+async def check_ingestion() -> list[bool]:
+    """Run the whole check and clean up. Returns whether each case passed."""
     lines = (DATA_DIR / "_eval" / "ingestion_cases.jsonl").read_text().splitlines()
     cases = [json.loads(line) for line in lines]
     with tempfile.TemporaryDirectory() as folder:
@@ -275,7 +275,15 @@ async def main() -> int:
             return await run_cases(cases, Path(folder))
         finally:
             await clean_up()
-            await close_all()
+
+
+async def main() -> int:
+    """Run the check. Returns the exit code."""
+    try:
+        results = await check_ingestion()
+    finally:
+        await close_all()
+    return 0 if all(results) else 1
 
 
 if __name__ == "__main__":

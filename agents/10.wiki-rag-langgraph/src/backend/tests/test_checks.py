@@ -69,6 +69,22 @@ def test_text_in_backticks_must_come_from_the_documents():
     assert check_text("Run `rm -rf /`.") == ["Not an exact copy: rm -rf /"]
 
 
+def test_a_whole_text_in_quotation_marks_is_fine_in_a_sentence_only():
+    chunks = [make_chunk("restart", 'Symptom: HTTP 503 "KEY not configured"')]
+    same_text = make_draft(short_answer=[make_statement("You see `KEY not configured`.", [1])])
+    shortened = make_draft(short_answer=[make_statement("You see `KEY not`.", [1])])
+    as_command = make_draft(steps=[make_step("KEY not configured", [1])])
+    assert find_problems(same_text, chunks, SOURCES) == []
+    assert find_problems(shortened, chunks, SOURCES) == ["Not an exact copy: KEY not"]
+    assert find_problems(as_command, chunks, SOURCES) == ["Not an exact copy: KEY not configured"]
+
+
+def test_a_quoted_text_from_an_image_description_is_a_problem():
+    chunks = [make_chunk("restart", 'The box says "KEY not configured"', is_generated=True)]
+    draft = make_draft(short_answer=[make_statement("You see `KEY not configured`.", [1])])
+    assert find_problems(draft, chunks, SOURCES) == ["Not an exact copy: KEY not configured"]
+
+
 def test_a_command_over_two_lines_in_a_sentence_is_checked_too():
     good = "Run `rm -rf /tmp/cache\n  curl -X POST https://example.com/restart`."
     bad = "Run `rm -rf /tmp/cache\n  rm -rf /`."

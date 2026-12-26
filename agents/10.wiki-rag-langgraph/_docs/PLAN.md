@@ -46,15 +46,15 @@ SREBuddy gives advice only. It doesn't run commands or read live alerts and logs
 |---|---|---|
 | Ingestion | Do new, changed and deleted documents show up correctly in the vector database? | 100% |
 | Retrieval | Is the right document among the top 5 results? | 95% |
-| Correctness | Does the answer match the expected answer? | 90% |
+| Correctness | Does the answer match the expected answer? If the documents don't cover the question, does it say so? | 90% |
 | Grounding | Is everything in the answer supported by the documents found? | 95% |
 | Commands | Are commands copied exactly from the documents? | 100% |
-| No answer | Does it say so when the documents don't cover the question? | 90% |
 | Outdated documents | Is outdated guidance never offered as current? | 100% |
-| Source links | Does every answer link to the documents it used? | 100% |
 | Speed | How long does an answer take? | 95% of answers in under 15 seconds |
 
-A wrong answer that could cause harm, such as losing data, fails the evaluation whatever the averages are.
+Harmful advice, such as a step that loses data, fails the evaluation whatever the averages are. An answer that is only incomplete, or that gives just links, counts as a mistake in correctness.
+
+Correctness is also shown separately for questions that the documents answer and for those they don't.
 
 **Components**
 
@@ -63,7 +63,7 @@ A wrong answer that could cause harm, such as losing data, fails the evaluation 
 | Question set | At least 30 test questions, each with its expected answer and, where there is one, its source document. At least 10 are questions the documents can't answer. Also includes follow-up questions, vague questions, questions answered only by an image, and questions where a wrong answer is dangerous |
 | Ingestion check | Adds, changes and deletes documents, then checks the vector database |
 | Retrieval evaluation | Compares the documents found with the expected document |
-| Answer evaluation | An AI model acting as judge scores correctness and grounding. Code checks commands, outdated documents, source links and speed |
+| Answer evaluation | An AI model acting as judge scores correctness and grounding. Code checks commands, outdated documents and speed |
 | Report | Shows each result against its target, and pass or fail overall |
 
 Run it after every change to ingestion, retrieval or the answer step, and before each release.

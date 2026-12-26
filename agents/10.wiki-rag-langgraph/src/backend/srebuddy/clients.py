@@ -35,6 +35,15 @@ chat = AzureAIOpenAIApiChatModel(
     store=False,
     reasoning_effort="low",  # understands follow-up questions better, for about half a second more
 )
+answer_chat = AzureAIOpenAIApiChatModel(
+    project_endpoint=PROJECT_ENDPOINT,
+    credential=credential,
+    model=CHAT_MODEL,
+    max_retries=2,
+    timeout=30,
+    store=False,
+    reasoning_effort="medium",  # leaves out fewer steps and warnings
+)
 image_chat = AzureAIOpenAIApiChatModel(
     project_endpoint=PROJECT_ENDPOINT,
     credential=credential,
@@ -48,7 +57,7 @@ judge = AzureAIOpenAIApiChatModel(
     project_endpoint=PROJECT_ENDPOINT,
     credential=credential,
     model=JUDGE_MODEL,
-    max_retries=2,
+    max_retries=8,  # its limit of tokens per minute is low, and the evaluation can wait
     timeout=60,
     store=False,
 )
