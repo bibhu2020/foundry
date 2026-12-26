@@ -1,6 +1,6 @@
 # AICA: design
 
-Status: **draft**, 26 December 2026. This design follows the final [PLAN.md](PLAN.md). If the two disagree, the plan wins.
+Status: **final**, 26 December 2026. This design follows the final [PLAN.md](PLAN.md). If the two disagree, the plan wins.
 
 ## 1. Summary
 
@@ -36,7 +36,7 @@ Everything runs on a developer's machine first. The models, the masking service 
 | N5 Speed | 10 conversations at a time; reports built on Monday from 01:00 UTC | 3, 6, 12 |
 | N6 Cost | The cost is added up during a run, and the run stops at the limit | 3 |
 | N7 Growth | One small function per bot translates its format | 3 |
-| N8 Safe deletion | The 20% check before anything is deleted | 3 |
+| N8 Safe deletion | The 20% check for each bot before anything is deleted | 3 |
 
 ### Main decisions
 
@@ -100,32 +100,40 @@ The ports differ from SREBuddy's (8000 and 3000), so both can run at the same ti
 
 ```mermaid
 flowchart TD
-  ST([Start a run]) --> LK{another run active,<br/>or paused at the cost limit?}
+  ST([Start a run]) --> LK{another run active?}
   LK -->|yes| X1([Stop and say so])
   LK -->|no| DL{first run today?}
   DL -->|yes| CMP[Compare stored conversations<br/>with the source]
-  CMP --> MD{more than 20% missing,<br/>and not confirmed?}
-  MD -->|yes| W[Delete nothing, and<br/>ask a person to confirm]
+  CMP --> MD{more than 20% of a bot's<br/>missing, and not confirmed?}
+  MD -->|yes| W[Delete nothing of this bot,<br/>and ask a person to confirm]
   MD -->|no| DE[Delete what is missing<br/>at the source]
   DL -->|no| Q
   W --> Q
   DE --> Q
-  Q[Read conversations changed since the checkpoint,<br/>and those that failed before,<br/>but none that a person removed] --> N{next conversation?}
+  Q[Read conversations changed since the checkpoint,<br/>and those that failed before,<br/>but none that a person removed] --> CW[Consent withdrawn? Delete company,<br/>score and transcript at once]
+  CW --> PA{paused at the<br/>cost limit?}
+  PA -->|yes| X4([Release the lock, stop and say so])
+  PA -->|no| N{next conversation?}
   N -->|none left| CP[Save the checkpoint,<br/>release the lock, report]
   CP --> X2([Done])
-  N -->|yes| CL{cost limit reached?}
-  CL -->|yes| X3([Pause: a person must continue])
-  CL -->|no| F{finished?}
+  N -->|yes| F{finished?}
   F -->|no| N
   F -->|yes| H{changed since the<br/>last analysis?}
   H -->|no| N
-  H -->|yes| MA[Mask personal data]
+  H -->|yes| EM{did the customer<br/>write something?}
+  EM -->|no| SE[Save as empty]
+  EM -->|yes| CL{cost limit reached?}
+  CL -->|yes| X3([Pause: a person must continue])
+  CL -->|no| MA[Mask personal data]
   MA --> OK{masked?}
   OK -->|no| HB[Hold back:<br/>save only ID and reason]
   OK -->|yes| AN[Analyze]
-  AN --> S{worked?}
+  AN --> PD{personal data<br/>still noticed?}
+  PD -->|yes| HB
+  PD -->|no| S{worked?}
   S -->|yes| SV[Save conversation<br/>and result together]
   S -->|no| FA[Save the failure.<br/>After 3 attempts: set aside]
+  SE --> N
   HB --> N
   SV --> N
   FA --> N
@@ -136,9 +144,11 @@ The diagram shows one conversation at a time. In fact up to 10 are processed in 
 ### Which conversations are read
 
 - **Finished** means that the bot marked it as ended, or that the last message is at least 30 minutes old.
-- **The checkpoint** is the time the last complete run started. Each run reads everything changed since 60 minutes before it. A conversation that was still open last time was changed within the 30 minutes before that run, so the overlap always covers it.
-- **Changed** means that a hash of the messages, their citations and the customer's consent is different. A change that doesn't matter, such as a technical field, causes no new analysis. A withdrawn consent does: the conversation is masked and analyzed again without the company, so the name, the score and the lead disappear.
-- **Reopened conversations** keep their old result until the customer has finished again. The new result then replaces it. The conversation counts in the week in which it last ended.
+- **The checkpoint** is the time the last complete run started. There is one for each bot. Each run reads everything changed since 60 minutes before it. A conversation that was still open last time was changed within the 30 minutes before that run, so the overlap always covers it.
+- **Empty conversations,** in which the customer wrote nothing, aren't masked or analyzed. Only a record with the status "empty" is saved, so that reports can show their number.
+- **Extremely long conversations** of more than 30,000 tokens are set aside with the reason "too long".
+- **Changed** means that a hash of the messages, their citations, the time of the last message and the customer's consent is different. A change that doesn't matter, such as a technical field, causes no new analysis. A withdrawn consent does (see "Deletions and withdrawn consent").
+- **Reopened conversations** keep their old result until the customer has finished again. The new result then replaces it. If the conversation is now held back, fails or is too long, that status replaces the old result, and the old transcript is deleted. There is never an old result beside a new status. The conversation counts in the week in which it last ended.
 - **The start date** can be set on the first run. It can't be more than 90 days ago, because older conversations would have to be deleted at once.
 
 ### Running again
@@ -146,17 +156,22 @@ The diagram shows one conversation at a time. In fact up to 10 are processed in 
 - A lock allows one run at a time. It expires after 10 minutes unless the run renews it, so a crash doesn't block the next run.
 - If a run stops halfway, the checkpoint stays where it was. The next run reads the same conversations and skips those already done.
 - A conversation that fails is tried again in the next two runs. Then it is **set aside**, and tried again only when a person asks for it or its content changes.
+- **Analyzing again on purpose:** after a change to prompts or labels, `collect --again` analyzes stored conversations once more. It respects the cost limit and reviewed results.
 - If a service is down for all conversations, the run stops. This doesn't count as an attempt.
 
 ### Cost limit
 
-The run adds up the cost from the tokens that the model reports and the number of texts sent to Azure Language. The prices are settings. At the limit it starts no new conversation and finishes those in progress, so it can exceed the limit by at most 10 conversations.
+The run adds up the cost from the tokens that the model reports and the number of texts sent to Azure Language. The prices are settings. The amount is saved each time the lock is renewed. If the run crashes, the next one continues with that amount, so a crash can't reset the limit. At the limit it starts no new conversation and finishes those in progress, so it can exceed the limit by at most 10 conversations.
 
-It then **pauses**. Scheduled runs do nothing until a person continues with a command. Otherwise the next run would simply start spending again 15 minutes later.
+It then **pauses**. Scheduled runs analyze nothing until a person continues with a command. They still follow deletions and withdrawn consent, because that costs nothing. Otherwise the next run would simply start spending again 15 minutes later.
 
-### Deletions
+### Deletions and withdrawn consent
 
-Cosmos DB's normal change feed doesn't report deletions. So once a day the run reads only the IDs at the source and deletes our copy of anything missing. If more than 20% of the stored conversations are missing, it deletes nothing, and the web app shows a warning. A person can check the source and confirm with a command. New conversations are still processed meanwhile.
+Cosmos DB's normal change feed doesn't report deletions. So the first run of each day reads only the IDs at the source and deletes our copy of anything missing. That meets the plan's limit of one day as long as AICA is running. The check is made for each bot separately. If more than 20% of a bot's stored conversations are missing, it deletes nothing of that bot, and the web app shows a warning. Counting both bots together could hide that a small bot has disappeared completely. A person can check the source and confirm with a command. New conversations are still processed meanwhile.
+
+Deleting always means the same, whether the source or a person caused it: the transcript, the labels, the lead, and every rating that links to the conversation.
+
+If consent was withdrawn, the run at once deletes the company name, the score, the transcript and the ratings that link to the conversation. The other labels keep counting. The conversation is then masked and analyzed again without the company, as soon as AICA may spend. Until then, its page says that it is being analyzed again. This also applies to results that a person has reviewed.
 
 ### Adding a bot
 
@@ -189,9 +204,11 @@ flowchart LR
   R --> M[Replace everything found with tags]
   L --> M
   M --> E[Replace the same names<br/>in all other messages]
-  E --> C{do our rules still<br/>find something?}
-  C -->|no| OK([Masked])
-  C -->|yes, or an error| H([Hold back])
+  E --> A[analyze reads the masked text<br/>and reports what it still notices]
+  A --> C{personal data noticed?}
+  C -->|no| OK([Go on])
+  C -->|yes| H([Hold back, save no text])
+  L -->|error| H
 ```
 
 | Found by | What | Tag |
@@ -205,17 +222,19 @@ flowchart LR
 - **If both find the same text, our rule's tag wins.** The service took order numbers for phone numbers in the test.
 - **Dates and prices stay,** because the analysis needs them.
 - **Product and vendor names stay.** The service reports "AKS" and "AWS" as organizations. A list of known products, vendors and competitors in `data/catalog/` keeps them readable. A company missing from the list is masked, which is the safe mistake.
-- **The same name everywhere:** a name found in one message is masked in all others, including its single parts. "Dana" in message 5 is masked if "Dana Whitfield" was found in message 1.
+- **The same name everywhere:** a name found in one message is masked in all others, including its single parts. "Dana" in message 5 is masked if "Dana Whitfield" was found in message 1. Single words are replaced only with the same capital letters, and never if they are on a short list of common English words. Otherwise a customer called Will would turn "Will this work?" into "[PERSON] this work?".
+- **General words stay.** The service also reports words such as "colleague" or "Copilot" as a type of person. These are ignored.
 - **Page addresses** lose everything after `?` or `#`, because personal data can hide there.
+- **A second look:** the `analyze` step also reports personal data that it still notices. The conversation is then held back, and nothing of its text is saved. The model has seen the name in that case, but no person has. The developers see only the kind of data and the message number. Such a conversation isn't tried again on its own, because the result would be the same.
 - **Limits of the service:** 5 texts per request and 5,120 characters per text. Longer messages are split at a sentence end.
 
-A missed name can't be noticed at run time. That's why the evaluation measures it with planted names, and why the plan allows no real data before approval.
+The second look won't catch every missed name either. That's why the evaluation measures it with planted names, and why the plan allows no real data before approval.
 
 ### Removing a conversation
 
 Anyone who sees missed personal data can remove the conversation on its page. AICA then:
 
-1. deletes the transcript, the labels and the lead, and every rating that links to the conversation
+1. deletes everything about the conversation, as described in section 3
 2. keeps a record with only the conversation's key, the status "removed" and the date, so that no later run collects it again
 3. lists it for the developers under "needs attention", without its content
 4. offers to rebuild the report of that week, because its text could repeat the name
@@ -227,7 +246,9 @@ The record expires like any other. If the customer continues the conversation, i
 ```mermaid
 flowchart TD
   I([Masked conversation]) --> A[analyze<br/>AI]
-  A --> D{what does it contain?}
+  A --> P{personal data<br/>still noticed?}
+  P -->|yes| H([Held back])
+  P -->|no| D{what does it contain?}
   D -->|feedback or<br/>buying interest| F[find_feedback_and_leads<br/>AI, score in code]
   D -->|bot answers that<br/>cite pages| G[check_answers<br/>AI]
   D -->|neither| V
@@ -242,9 +263,9 @@ If both conditions apply, the two steps run at the same time.
 
 | Step | Goes in | Comes out |
 |---|---|---|
-| `analyze` | The messages and the list of intents | A summary in one or two sentences, main intent, outcome, mood, frustration, wrongly declined, wrongly redirected, and whether there is feedback or buying interest. Each label with a confidence and message numbers |
-| `find_feedback_and_leads` | The messages and the product list | Feedback: product, type, severity. Buying signals and competitors. The company, only with consent |
-| `check_answers` | Each bot answer that cites pages, and the text of those pages | Number of claims checked, claims the pages don't support, missing topics |
+| `analyze` | The messages and the list of intents | A summary in one or two sentences, main intent, outcome, mood, frustration, wrongly declined, wrongly redirected, whether there is feedback or buying interest, and any personal data still noticed. Each label with a confidence and message numbers |
+| `find_feedback_and_leads` | The messages and the product list | Feedback: product, type, severity. Buying signals and competitors. The company, only with consent. Each with a confidence and message numbers |
+| `check_answers` | Each bot answer that cites pages, and the text of those pages | Number of claims checked, claims the pages don't support, missing topics. Each with a confidence and message numbers |
 | `validate` | All results | The final record, and its status |
 
 ### Labels
@@ -257,7 +278,7 @@ If both conditions apply, the two steps run at the same time.
 | Frustration | none, some, high |
 | Feedback type and severity | complaint, suggestion; high, medium, low |
 
-A model can only choose from these lists. The prompts use the plan's definitions of the outcomes, of "wrongly declined or redirected" and of severity word for word, so that the model and the people who check the labels follow the same rules. Each bot's subject is part of the prompt.
+A model can only choose from these lists. The prompts use the plan's definitions of the outcomes, of "wrongly declined or redirected" and of severity word for word, so that the model and the people who check the labels follow the same rules. Each bot's subject is kept beside its format in `source.py` and added to the prompt, so a new bot needs no change to the analysis.
 
 ### Leads
 
@@ -267,6 +288,8 @@ The model only finds the signals. Code turns them into a score from 0 to 100, so
 |---|---|
 | Yes | Signals, score, company name. Appears in the list of leads |
 | No, or not stated | Signals only, without score or company. Counted in the reports |
+
+The company name is stored in one field only. In the summary, code replaces it with `[COMPANY]`. Reports, the chat and ratings are built from summaries, so they never contain it, and withdrawn consent has to clear only one place besides the transcript.
 
 A lead contains no contact details, because they are masked. Sales finds the customer through the conversation ID in the bot's own system.
 
@@ -282,15 +305,15 @@ Code sends a result to the review list if:
 
 - a required label is missing, or a message number doesn't exist
 - the main intent is "other"
-- the confidence of the intent or the outcome is below **0.7** (starting value)
+- the lowest confidence of all its results, including feedback, leads and unsupported claims, is below **0.7** (starting value)
 
-Models are often too sure of themselves. The evaluation therefore shows how many labels are right above and below the limit. The limit must also keep the review list at 20% or less. If the confidence doesn't separate right from wrong labels, it is replaced by a second analysis, and different answers go to the review list.
+Models are often too sure of themselves. The evaluation therefore shows how many labels are right above and below the limit. The review list and the conversations held back must together stay at 20% or less. If the confidence doesn't separate right from wrong labels, it is replaced by a second analysis, and different answers go to the review list.
 
 If a model returns an unusable structure, the step is tried once more. If that fails too, the conversation counts as failed.
 
 ### Reviews
 
-A person can confirm or correct the labels. The result then counts and is marked as reviewed. A later analysis with changed prompts never overwrites a reviewed result. Only new content from the customer does.
+A person can confirm or correct the labels. The result then counts and is marked as reviewed. A later analysis with changed prompts never overwrites a reviewed result. Only new content from the customer or withdrawn consent does.
 
 ## 6. Weekly reports
 
@@ -315,11 +338,13 @@ flowchart TD
 
 - A week runs from Monday to Sunday in UTC. "Monday 01:00" leaves time for conversations that ended late on Sunday, and enough time until the plan's limit of 08:00. If a run is paused at that time, the report waits, and the page says so.
 - **"Didn't need a person"** always appears in the same box as solved problems and frustration.
-- Each report says how many conversations were left out, and why: in review, held back or set aside.
+- Each report says how many conversations were left out, and why: in review, held back or set aside. The number of empty conversations is shown separately.
 - **Links:** every item lists the IDs of its conversations.
 - **No quotes:** code compares each text with the conversations behind it, and rejects 8 or more words in the same order.
 - **Previous weeks** are taken from the saved reports, because results expire after 90 days.
-- **Changes after the report:** if results of that week change, for example through reviews, the page says so and offers to rebuild it. This works until the first results of that week expire. After that, the report stays as it is.
+- **Changes after the report:** if results of that week change, for example through reviews, the page says so and offers to rebuild it. AICA notices this by computing the figures again and comparing them.
+- **Protecting old reports:** a report keeps the list of its conversations. It can be rebuilt only while all of them still exist, apart from those that a person removed. Otherwise a rebuild would give figures that are too low. After that, the report stays as it is.
+- **Numbers in texts:** code computes all differences and percentages beforehand, so that the text can use them. The number check ignores numbers in known product names, such as "Microsoft 365", and dates that are in the data.
 
 ## 7. Chat for managers
 
@@ -338,10 +363,11 @@ flowchart TD
   C -->|no, second time| T([Show figures and<br/>links without text])
 ```
 
-- **`understand`** turns the question into filters: bot, weeks, intent, outcome, product, mood, feedback type and search words. For example, "Why did AKS complaints rise this week?" becomes product AKS, type complaint, this week compared with last week. Earlier questions help with follow-ups such as "And in Store Assistant?".
+- **`understand`** turns the question into filters: bot, weeks, intent, outcome, product, mood, feedback type and search words. For example, "Why did AKS complaints rise this week?" becomes product AKS, type complaint, this week compared with the same days of last week. Earlier questions help with follow-ups such as "And in Store Assistant?".
 - **`find`** loads the matching results, counts them and picks up to 15 conversations for the text. It uses only results that count in reports. For weeks older than 90 days it uses the figures in the saved reports, and says that single conversations are no longer available.
 - **`write`** sees the figures and the summaries of those conversations, and must mark each statement with conversation IDs. If they don't explain a "why", it says that the data shows the change but not the reason.
-- **The check** makes sure that every number is among the figures and every ID is among the conversations found.
+- **Unfinished weeks:** on a Wednesday, Monday to Wednesday is compared with Monday to Wednesday of the week before. The answer says that the week isn't over.
+- **The check** makes sure that every number is among the figures and every ID is among the conversations found. For numbers, the same exceptions apply as for reports.
 
 The page keeps the last 3 questions and answers in the browser's memory and sends them along. Reloading the page forgets them. Nothing is saved unless the manager rates an answer.
 
@@ -379,14 +405,14 @@ All containers are in the existing database `bpmdb`.
 |---|---|---|---|
 | `aica-source` | `/bot` | Sample conversations in the bots' own formats. Stands in for the bots | By the sample loader |
 | `aica-conversations` | `/conversation_key` | Two items per conversation: the **record** (status, labels, hash) and the **transcript** (masked messages) | 90 days after the conversation ended |
-| `aica-runs` | `/kind` | Lock, checkpoint, pause, and a log of each run with counts and cost | Log after 90 days, the rest never |
+| `aica-runs` | `/kind` | Lock, a checkpoint per bot, pause, and a log of each run with counts and cost | Log after 90 days, the rest never |
 | `aica-reports` | `/year` | One item per week with all four reports | 1 year after the week ended |
 | `aica-ratings` | `/user_id` | Stars with a copy of what was rated | 90 days after rating |
 
 - **Record and transcript are saved in one step.** Both exist or neither does. They are separate items so that reports and the chat can read the small records without loading every transcript.
 - **The key** is the bot's name plus the conversation ID, so two bots can use the same ID.
 - **Expiry:** Cosmos DB counts from an item's last change, so a review would extend its life. Every save therefore sets the remaining time until the fixed end date.
-- **Status of a record:** counted, in review, held back, failed, set aside, removed. For the last four it contains no text from the conversation.
+- **Status of a record:** counted, in review, empty, held back, failed, set aside, removed. For the last five it contains no text from the conversation.
 - **A rating** of a chat answer includes the question and the answer. Both are masked before saving, because a manager might type a name. One user has one rating per item, and rating again replaces it.
 - **If data is lost,** everything except reviews, ratings and older reports can be analyzed again from the source.
 - **Copies elsewhere:** the model client is told not to store requests (`store=False`), and tracing to outside services stays off. Azure Language keeps nothing when called directly, according to its documentation.
@@ -431,8 +457,9 @@ All containers are in the existing database `bpmdb`.
 They use no Azure services and run on every change. They cover:
 
 - finished, open, reopened, repeated and deleted conversations; lock, checkpoint, pause and the 20% check
+- withdrawn consent: handled during a pause, in reviewed results, and nowhere left afterwards
 - removed conversations: nothing left of them, not collected again, also when removed during a run
-- masking rules with typical and tricky numbers, names in several messages, company names with and without consent
+- masking rules with typical and tricky numbers, names in several messages, names that are also common words, company names with and without consent
 - every path through both workflows, with scripted model answers
 - figures of the reports, week borders, expiry dates, lead scores
 - API: missing items, wrong input, reviews of changed results
@@ -441,12 +468,12 @@ They use no Azure services and run on every change. They cover:
 
 | Plan target | Measured by |
 |---|---|
-| Collecting and deletion, 100% | Scripted cases in Cosmos DB under the bot name `test-bot`, which all other parts ignore. Removed afterwards |
+| Collecting and deletion, 100% | Scripted cases in Cosmos DB under the bot name `test-bot`, which all other parts ignore. It has its own lock and checkpoint, so real runs aren't affected. Removed afterwards |
 | Masking, 100% and 95% | Planted values listed for each conversation. Passes if the value no longer appears |
 | Intent, outcome, mood, severity, 85% each | Comparison with the known labels, in code |
 | Declined or redirected, feedback, buying interest, unsupported claims: 85% found, 85% of those reported right | Two numbers for each, compared in code. Feedback and buying interest also need the right product. For claims, the judge model decides whether a reported claim is the known one |
 | No company or score without consent or after its withdrawal, 100% | Search for the planted company name in everything that would be saved |
-| Review list, at most 20% | Count over the 120 conversations |
+| Review list and held back, at most 20% | Count over the 120 conversations |
 | Uncertain and failed conversations, 100% | Scripted cases: broken answers, low confidence, masking errors |
 | Report figures, 100% | A second, separate calculation from the stored records |
 | Report texts, 95% | The judge model checks each statement against the figures and summaries that the text was written from |
@@ -471,13 +498,13 @@ They use no Azure services and run on every change. They cover:
 |---|---|
 | Conversations | 1,000, half per bot, over four weeks. Week 4 has more AKS complaints, so that reports have a trend to find |
 | Labeled | 120, half per bot. A person checks the labels |
-| Included in the 120 | At least 40 with personal data, 30 with feedback, 30 with buying interest (half with consent), 20 with wrong claims, 15 unclear, 5 with hidden instructions |
+| Included in the 120 | At least 40 with personal data, 30 with feedback, 30 with buying interest (half with consent), 25 with wrongly declined or redirected questions, 20 with wrong claims, 15 unclear, 5 with hidden instructions |
 | Pages | About 25 short made-up product pages |
 | Chat questions | At least 30: 10 without an answer, 5 follow-ups |
 
 - **How they are made:** a script describes each conversation first (intent, outcome, mood and so on), and a model then writes it. The description is the label. A person reads the 120 and corrects labels that don't fit the text.
 - **All people and companies are invented.** Emails use `example` domains and phone numbers use reserved ranges.
-- **Dates move:** the loader shifts all dates by whole weeks so that the last sample week is the last complete week. With fixed dates, the samples would expire after 90 days.
+- **Dates move:** the loader shifts all dates by whole weeks so that the last sample week is the last complete week. With fixed dates, the samples would expire after 90 days. The loader refuses to load a second time unless it is told to. It then also deletes AICA's results for the samples, because their dates have moved.
 - **A known weakness:** conversations written by a model are tidier than real ones. The results will probably look better than with real customers, so the evaluation must be repeated on real data.
 
 ### Ratings
@@ -532,7 +559,7 @@ AICA and SREBuddy both have a `tests` package, and Python can't load both at onc
 
 **Changes before step 1:** add the five containers to Terraform and run `azd provision`. The application can't create them, because the account accepts only Entra ID sign-in. Partition keys can't be changed later. They cost nothing extra, because they share the existing throughput.
 
-**New Python package:** `azure-ai-textanalytics` (Microsoft), in a separate dependency group `aica`.
+**New Python package:** `azure-ai-textanalytics` (Microsoft), in a separate dependency group `aica`. Version 5.4.0 was tested with the existing account.
 
 ### Expected cost and time
 
@@ -569,6 +596,8 @@ If more than about 700 conversations finish within 15 minutes, the 45-minute tar
 | 11 | Real conversations | Evaluation on conversations labeled by people | 13 |
 | 12 | Hosting with sign-in, CRM, more bots | | 14, 15, 16 |
 
+**Until step 10, only the 120 labeled conversations are analyzed.** If all 1,000 were analyzed in stage 1, they would have to be paid for again in stages 2 and 3, because feedback and leads are added there.
+
 For hosting, the workflows stay as they are. The 15-minute loop becomes a scheduled job, and sign-in replaces `az login` as the source of the user ID.
 
 ## 16. To confirm
@@ -577,12 +606,11 @@ For hosting, the workflows stay as they are. The 15-minute loop becomes a schedu
 |---|---|---|---|
 | 1 | What is the cost limit for a run? | Owner decides after the small run | 10 |
 | 2 | Is 0.7 the right confidence limit, and does the confidence separate right from wrong labels? | First label evaluation | 4 |
-| 3 | Does the masking service reach 95% on the planted names and addresses? The first test had only five messages | Masking check | 3 |
-| 4 | Does the Python package work with the Foundry account's address? Only the direct web request was tested | Try it | 2 |
-| 5 | What do the bots' real records look like, and how do they store consent? | Bot teams | 11 |
-| 6 | How long do the bots keep conversations? If less than 90 days, AICA keeps results for less than 90 days too | Bot teams | 11 |
-| 7 | Is the analysis approved, including processing outside the region (the model is deployed as `GlobalStandard`)? | Privacy and legal | 11 |
-| 8 | Does Store Assistant link conversations to signed-in accounts? | Store Assistant team | 11 |
-| 9 | Who maintains the list of intents, and who works through the review list? | Leadership | 11 |
-| 10 | Who may see leads, conversations and the review list once AICA is hosted? | Leadership | 12 |
-| 11 | Who owns AICA once it is in use? | Leadership | 11 |
+| 3 | Does the masking service reach 95% on the planted names and addresses? In two tests with 20 made-up messages, all 19 names, addresses and companies were found, but that is too few to be sure | Masking check | 3 |
+| 4 | What do the bots' real records look like, and how do they store consent? | Bot teams | 11 |
+| 5 | How long do the bots keep conversations? If less than 90 days, AICA keeps results for less than 90 days too | Bot teams | 11 |
+| 6 | Is the analysis approved, including processing outside the region (the model is deployed as `GlobalStandard`)? | Privacy and legal | 11 |
+| 7 | Does Store Assistant link conversations to signed-in accounts? | Store Assistant team | 11 |
+| 8 | Who maintains the list of intents, and who works through the review list? | Leadership | 11 |
+| 9 | Who may see leads, conversations and the review list once AICA is hosted? | Leadership | 12 |
+| 10 | Who owns AICA once it is in use? | Leadership | 11 |

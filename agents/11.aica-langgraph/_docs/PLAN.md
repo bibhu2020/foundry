@@ -25,12 +25,12 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 |---|---|
 | F1 | **Collect:** every 15 minutes, pick up finished conversations of both bots. A conversation is finished when the bot marks it as ended or after 30 minutes without a message. A start date can be chosen to include older conversations, at most 90 days back. |
 | F2 | **No duplicates:** each conversation counts once. If a customer continues it later, it is analyzed again and the new result replaces the old one. |
-| F3 | **Mask personal data:** replace names, emails, phone numbers, addresses, and account and order numbers with tags such as [PERSON], before any generative AI model sees the text and before AICA stores it. If masking fails, the conversation is held back and reported. Anyone who sees personal data that was missed can remove the conversation from AICA at once. This is reported to the developers. A removed conversation is not collected again, even if the customer continues it. |
-| F4 | **Analyze every conversation:** what the customer wanted, whether they got it, their mood, and whether the bot wrongly declined or redirected them. Each result shows how confident AICA is and which messages it is based on. The definitions are below. |
+| F3 | **Mask personal data:** replace names, emails, phone numbers, addresses, and account and order numbers with tags such as [PERSON], before any generative AI model sees the text and before AICA stores it. If masking fails, or an AI step still notices personal data, the conversation is held back and reported. Anyone who sees personal data that was missed can remove the conversation from AICA at once. This is reported to the developers. A removed conversation is not collected again, even if the customer continues it. |
+| F4 | **Analyze every conversation** in which the customer wrote something: what the customer wanted, whether they got it, their mood, and whether the bot wrongly declined or redirected them. Each result shows how confident AICA is and which messages it is based on. The definitions are below. |
 | F5 | **Product feedback:** for complaints and suggestions, record the product, the type and the severity, as defined below. |
 | F6 | **Sales leads:** recognize interest in buying. Score the lead and keep the company name only if the customer agreed to be contacted. Otherwise only count the buying signal, and mask the company name too. If consent is withdrawn at the source, the score and the company name are removed in the next run. AICA never contacts customers. |
 | F7 | **Check answers:** if a bot's answer cites pages, compare it with them. Record claims that the pages don't support, and topics where content is missing. |
-| F8 | **Uncertain results:** incomplete or low-confidence results go to a review list and are left out of the report figures. A person can confirm or correct them, and they then count. Reports say how many were left out. |
+| F8 | **Uncertain results:** incomplete or low-confidence results go to a review list and are left out of the report figures. A person can confirm or correct them, and they then count. Reports say how many were left out, and how many visitors opened the chat without writing. |
 | F9 | **Weekly reports:** executive summary, product feedback, content gaps and AI risks. They compare the two bots and the previous weeks. The share of customers who didn't need a person is always shown together with solved problems and frustration. |
 | F10 | **Chat for managers:** answer questions such as "Why did AKS complaints rise this week?" from the stored results. Every answer links to the conversations behind it. If the data has no answer, say so. If it shows a change but not the reason, say that too. Follow-up questions work while the page is open. Chats are not saved, except a question and answer that a manager rates. Both are masked first. |
 | F11 | **Web app:** pages for the reports, review list, leads and chat. Report items link to the masked conversations. |
@@ -63,12 +63,12 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 |---|---|---|
 | N1 | Bots stay unchanged | AICA only reads the bots' conversations. It never changes them or the bots. |
 | N2 | Privacy | The web app shows only masked text. No real customer data is used before privacy and legal have approved it. |
-| N3 | Retention | Masked conversations, results and leads are deleted 90 days after the conversation ended, ratings 90 days after they were given, and reports 1 year after their week ended. Reports contain no quotes from conversations. If a conversation is deleted at the source, its copy and results are deleted too, even before the 90 days are over. |
+| N3 | Retention | Masked conversations, results and leads are deleted 90 days after the conversation ended, ratings 90 days after they were given, and reports 1 year after their week ended. Reports contain no quotes from conversations. If a conversation is deleted at the source, its copy and results are deleted too, within one day and even before the 90 days are over. |
 | N4 | Safety | Text in a conversation is data, never an instruction to AICA. |
 | N5 | Speed | Results are ready within 45 minutes after a conversation is finished. This applies to daily operation, not to loading older conversations or after a stop at the cost limit. The report for a week is ready on Monday by 08:00 UTC. 95% of chat answers take under 15 seconds. |
-| N6 | Cost | A run stops and reports it when it reaches a set cost limit. It can be continued later. |
+| N6 | Cost | A run stops and reports it when it reaches a set cost limit. It can be continued later. Deletions and withdrawn consent are still followed meanwhile. |
 | N7 | Growth | Another bot can be added by describing its conversation format, without changing the analysis. |
-| N8 | Safe deletion | If more than 20% of the stored conversations would be deleted in one run because they are missing at the source, nothing is deleted until a person confirms. |
+| N8 | Safe deletion | If more than 20% of a bot's stored conversations would be deleted in one run because they are missing at the source, nothing is deleted until a person confirms. |
 
 ## Out of scope
 
@@ -102,7 +102,7 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 | Is no company name or score kept without consent, or after it was withdrawn? | F6 | 100% |
 | Are unsupported claims found? | F7 | 85% found, and 85% of those reported are right |
 | Do uncertain and failed conversations end up in the right place? | F8, F13 | 100% |
-| How many test conversations go to the review list? | F8 | At most 20% |
+| How many test conversations go to the review list or are held back? | F3, F8 | At most 20% |
 | Do report figures match the stored results? | F9 | 100% |
 | Is everything in the report texts supported by the results? | F9 | 95% |
 | Are chat answers correct, including follow-ups and "the data has no answer"? | F10 | 90% |
