@@ -4,7 +4,7 @@ import asyncio
 from types import SimpleNamespace
 
 from aica.clients import Usage
-from evals import labels
+from evals import chat, labels
 
 
 def make_case(known, reported, stored=None, texts=(), **label):
@@ -131,3 +131,34 @@ def test_claims(monkeypatch, capsys):
     assert not asyncio.run(labels.check_claims(cases, []))
     output = capsys.readouterr().out
     assert "found: 1 of 3" in output and "right: 1 of 3" in output
+
+
+# --- chat ---
+
+
+def test_weeks_of_a_chat_question():
+    assert chat.with_weeks({"question": "From W1 to W4?", "filters": {"weeks": ["W4"]}}) == {
+        "question": "From 2026-W48 to 2026-W51?",
+        "filters": {"weeks": ["2026-W51"]},
+    }
+
+
+def test_missing_numbers():
+    question = {"expected_numbers": [5, 51]}
+    assert chat.missing_numbers(question, "In 2026-W51 there were 5 complaints.") == [51]
+    assert chat.missing_numbers(question, "There were 15 and 51.") == [5]
+
+
+def test_wrong_links():
+    label = {"week": 4, "bot": "ask-microsoft", "intent": "pricing", "outcome": "solved", "mood": "neutral"}
+    label |= {"feedback": [], "missing_topics": [], "buying": None, "wrong_claims": [], "frustration": "none"}
+    label |= {"wrongly_declined": False, "wrongly_redirected": False}
+    labels = {"a": label, "b": label | {"week": 1}, "c": label | {"intent": "how_to"}}
+    question = {"filters": {"weeks": ["2026-W51"], "intents": ["pricing"]}}
+
+    def wrong(*keys):
+        return chat.wrong_links(question, {"paragraphs": [{"text": "", "keys": list(keys)}]}, labels)
+
+    assert wrong("a") == []
+    assert wrong("a", "b", "c") == ["b", "c"]
+    assert wrong() == ["no links"]

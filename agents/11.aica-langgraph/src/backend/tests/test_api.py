@@ -292,3 +292,27 @@ def test_errors(monkeypatch, caplog, error, status, text):
     assert (response.status_code, response.json()["text"]) == (status, text)
     assert type(error).__name__ in caplog.text
     assert "Dana" not in caplog.text  # a message can contain text of a conversation
+
+
+# --- chat ---
+
+
+def test_chat(monkeypatch):
+    asked = []
+
+    async def answer(question, history):
+        asked.append((question, history))
+        return {"answer_id": "a", "paragraphs": [], "figures": None, "notes": [], "conversations": []}
+
+    monkeypatch.setattr(api.chat, "answer", answer)
+    turn = {"question": "How many?", "answer": "5"}
+    found = client.post("/api/chat", json={"question": "Why?", "history": [turn]}).json()
+    assert found["answer_id"] == "a" and found["products"]["aks"] == "Azure Kubernetes Service"
+    assert asked == [("Why?", [turn])]
+    for body in (
+        {"question": "", "history": []},
+        {"question": "x" * 2001, "history": []},
+        {"question": "Why?", "history": [turn] * 4},
+    ):
+        assert client.post("/api/chat", json=body).status_code == 422
+    assert len(asked) == 1

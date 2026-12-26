@@ -14,11 +14,12 @@ import openai
 from azure.core.exceptions import AzureError, ClientAuthenticationError
 from fastapi import FastAPI, HTTPException, Path, Request
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
-from aica import leads, reports, store
+from aica import chat, leads, reports, store
 from aica.catalog import INTENT_IDS, PRODUCT_IDS, PRODUCT_NAMES
 from aica.clients import close_all
+from aica.config import CHAT_HISTORY, MAX_QUESTION_CHARS
 from aica.figures import previous, week_of, week_start
 from aica.models import FeedbackType, Intent, Level, Mood, Outcome, Product, Severity, Signal
 from aica.source import BOTS
@@ -291,3 +292,27 @@ async def review(key: Key, body: Review) -> Response:
         if await store.save_review(record, labels, store.local_user_id()):
             return Response(status_code=204)
     return JSONResponse({"text": CHANGED}, status_code=409)
+
+
+# --- chat ---
+
+
+class Turn(BaseModel):
+    """An earlier question and its answer. Only the page remembers them."""
+
+    question: str
+    answer: str
+
+
+class Question(BaseModel):
+    """What a manager asks."""
+
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    history: list[Turn] = Field(max_length=CHAT_HISTORY)
+
+
+@app.post("/api/chat")
+async def ask_chat(body: Question) -> dict:
+    """Answer a question about the analyzed conversations. Nothing is saved."""
+    found = await chat.answer(body.question, [turn.model_dump() for turn in body.history])
+    return found | {"products": PRODUCT_NAMES}
