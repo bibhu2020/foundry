@@ -16,11 +16,11 @@ from fastapi import FastAPI, HTTPException, Path, Request
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
-from aica import reports, store
-from aica.catalog import INTENT_IDS
+from aica import leads, reports, store
+from aica.catalog import INTENT_IDS, PRODUCT_IDS, PRODUCTS
 from aica.clients import close_all
 from aica.figures import previous, week_of, week_start
-from aica.models import Intent, Level, Mood, Outcome
+from aica.models import FeedbackType, Intent, Level, Mood, Outcome, Product, Severity, Signal
 from aica.source import BOTS
 
 ALLOWED_HOSTS = ("127.0.0.1:8100", "localhost:8100")
@@ -46,7 +46,11 @@ CHOICES = {
     "outcome": get_args(Outcome),
     "mood": get_args(Mood),
     "frustration": get_args(Level),
+    "product": PRODUCT_IDS,
+    "type": get_args(FeedbackType),
+    "severity": get_args(Severity),
 }
+PRODUCT_NAMES = {product["id"]: product["name"] for product in PRODUCTS}
 
 Week = Annotated[str, Path(pattern=r"^\d{4}-W\d{2}$")]
 Key = Annotated[str, Path(pattern=r"^[a-z-]+_[A-Za-z0-9-]+$")]
@@ -190,6 +194,7 @@ async def open_conversation(key: Key) -> dict:
         "messages": transcript["messages"] if transcript else None,
         "etag": record["_etag"],
         "choices": CHOICES,
+        "products": PRODUCT_NAMES,
     }
 
 
@@ -206,8 +211,20 @@ async def remove_conversation(key: Key) -> Response:
 # --- reviews ---
 
 
+class ReviewedFeedback(BaseModel):
+    """A feedback item that stays, perhaps corrected. Its text comes from the stored record."""
+
+    number: int  # its position in the stored list, from 0
+    product: Product
+    type: FeedbackType
+    severity: Severity
+
+
 class ReviewedLabels(BaseModel):
-    """What a person can correct. Everything else stays as it is stored. Step 6 adds feedback, buying and answers."""
+    """What a person can correct. Everything else stays as it is stored.
+
+    What isn't in a list any more is deleted. Claims and topics are given by their position in the stored list.
+    """
 
     intent: Intent
     outcome: Outcome
@@ -215,6 +232,10 @@ class ReviewedLabels(BaseModel):
     frustration: Level
     wrongly_declined: bool
     wrongly_redirected: bool
+    feedback: list[ReviewedFeedback]
+    signals: list[Signal]
+    unsupported: list[int]
+    missing_topics: list[int]
 
 
 class Review(BaseModel):
@@ -222,6 +243,36 @@ class Review(BaseModel):
 
     etag: str
     labels: ReviewedLabels
+
+
+def keep(items: list[dict], numbers: list[int]) -> list[dict]:
+    """The items at these positions."""
+    return [item for number, item in enumerate(items) if number in numbers]
+
+
+def apply_review(record: dict, reviewed: ReviewedLabels) -> dict:
+    """The stored labels with the corrections. Nothing can be added, and no text comes from the browser."""
+    names = {"intent", "outcome", "mood", "frustration", "wrongly_declined", "wrongly_redirected"}
+    labels = record["labels"] | reviewed.model_dump(include=names)
+
+    corrections = {item.number: item.model_dump(exclude={"number"}) for item in reviewed.feedback}
+    feedback = []
+    for number, item in enumerate(labels["feedback"]):
+        if number in corrections:
+            feedback.append(item | corrections[number])
+    labels["feedback"] = feedback
+
+    if labels["buying"]:
+        signals = [signal for signal in labels["buying"]["signals"] if signal in reviewed.signals]
+        score = leads.score(signals) if record["may_contact"] else None
+        labels["buying"] = labels["buying"] | {"signals": signals, "score": score} if signals else None
+
+    if labels["answers"]:
+        labels["answers"] = labels["answers"] | {
+            "unsupported": keep(labels["answers"]["unsupported"], reviewed.unsupported),
+            "missing_topics": keep(labels["answers"]["missing_topics"], reviewed.missing_topics),
+        }
+    return labels
 
 
 @app.get("/api/reviews")
@@ -237,7 +288,7 @@ async def review(key: Key, body: Review) -> Response:
     if not record:
         raise HTTPException(404)
     if record["_etag"] == body.etag and record["status"] == "review":
-        labels = record["labels"] | body.labels.model_dump()
+        labels = apply_review(record, body.labels)
         if await store.save_review(record, labels, store.local_user_id()):
             return Response(status_code=204)
     return JSONResponse({"text": CHANGED}, status_code=409)

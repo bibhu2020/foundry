@@ -20,6 +20,28 @@ CORRECTED = {
     "wrongly_declined": True,
     "wrongly_redirected": False,
 }
+NOTHING_ELSE = {"feedback": [], "signals": [], "unsupported": [], "missing_topics": []}
+EXTRAS = {
+    "feedback": [
+        {"text": "Slow", "product": "aks", "type": "complaint", "severity": "high", "messages": [1], "confidence": 0.6},
+        {"text": "A wish", "product": "aks", "type": "suggestion", "severity": "low", "messages": [1], "confidence": 1},
+    ],
+    "buying": {
+        "signals": ["asks_price", "names_date"],
+        "competitors": [],
+        "product": "aks",
+        "company": "Fabrikam",
+        "messages": [1],
+        "confidence": 0.9,
+        "score": 40,
+    },
+    "answers": {
+        "claims_checked": 4,
+        "not_checked": 0,
+        "unsupported": [{"claim": "first"}, {"claim": "second"}],
+        "missing_topics": [{"topic": "one"}],
+    },
+}
 
 client = TestClient(api.app, base_url="http://127.0.0.1:8100")
 
@@ -52,7 +74,7 @@ def record_of(containers, key=KEY):
 
 def review(labels=CORRECTED, etag=None, key=KEY):
     etag = etag or client.get(f"/api/conversations/{key}").json()["etag"]
-    return client.post(f"/api/reviews/{key}", json={"etag": etag, "labels": labels})
+    return client.post(f"/api/reviews/{key}", json={"etag": etag, "labels": NOTHING_ELSE | labels})
 
 
 # --- who may ask ---
@@ -185,7 +207,51 @@ def test_review_can_not_change_anything_else(world):
     assert record_of(world)["labels"] == LABELS | CORRECTED
 
 
-@pytest.mark.parametrize("wrong", [{"intent": "nonsense"}, {"mood": None}, {"wrongly_declined": "perhaps"}])
+def test_review_of_feedback_buying_and_answers(world):
+    add(world, status="review", **EXTRAS)
+    record_of(world)["may_contact"] = True
+    better = {"number": 1, "product": "storage", "type": "complaint", "severity": "medium", "text": "Dana called"}
+    rest = {"feedback": [better], "signals": ["names_date"], "unsupported": [1], "missing_topics": []}
+    assert review(CORRECTED | rest).status_code == 204
+    labels = record_of(world)["labels"]
+    corrected = {"product": "storage", "type": "complaint", "severity": "medium"}
+    assert labels["feedback"] == [EXTRAS["feedback"][1] | corrected]  # with its own text
+    assert labels["buying"] == EXTRAS["buying"] | {"signals": ["names_date"], "score": 20}
+    assert labels["answers"] == EXTRAS["answers"] | {"unsupported": [{"claim": "second"}], "missing_topics": []}
+
+
+def test_review_can_not_add_anything(world):
+    add(world, status="review", **EXTRAS)  # without consent
+    item = {"number": 7, "product": "aks", "type": "complaint", "severity": "high"}
+    rest = {"feedback": [item], "signals": ["asks_price", "asks_sales_contact"], "unsupported": [5, -1]}
+    assert review(CORRECTED | rest).status_code == 204
+    labels = record_of(world)["labels"]
+    assert (labels["feedback"], labels["answers"]["unsupported"]) == ([], [])
+    assert (labels["buying"]["signals"], labels["buying"]["score"]) == (["asks_price"], None)
+
+
+def test_review_without_signals_ends_the_buying_interest(world):
+    add(world, status="review", **EXTRAS)
+    assert review().status_code == 204
+    assert record_of(world)["labels"]["buying"] is None
+
+
+def test_review_must_be_complete(world):
+    etag = client.get(f"/api/conversations/{KEY}").json()["etag"]
+    body = {"etag": etag, "labels": CORRECTED}  # an old page that knows nothing about feedback
+    assert client.post(f"/api/reviews/{KEY}", json=body).status_code == 422
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"intent": "nonsense"},
+        {"mood": None},
+        {"wrongly_declined": "perhaps"},
+        {"signals": ["nonsense"]},
+        {"feedback": [{"number": 0, "product": "nonsense", "type": "complaint", "severity": "high"}]},
+    ],
+)
 def test_review_with_wrong_values(world, wrong):
     assert review(CORRECTED | wrong).status_code == 422
     assert record_of(world)["status"] == "review"

@@ -227,6 +227,7 @@ flowchart LR
 - **General words stay.** The service also reports words such as "colleague" or "Copilot" as a type of person. These are ignored.
 - **Page addresses** lose everything after `?` or `#`, because personal data can hide there.
 - **A second look:** the `analyze` step also reports personal data that it still notices. The conversation is then held back, and nothing of its text is saved. The model has seen the name in that case, but no person has. The developers see only the kind of data and the message number. Such a conversation isn't tried again on its own, because the result would be the same.
+- **A missed company:** Azure Language doesn't find every company. If `find_feedback_and_leads` reports the customer's company and there is no consent, code also replaces it in all messages before they are saved. The model has seen the name in that case, but it is never stored. The conversation counts as usual.
 - **Tags are no alarm:** the model sometimes reports a tag such as `[PERSON]` as personal data. It must therefore quote what it noticed. Code ignores the report only if the quote stands in that message and consists of nothing but our tags. In every other case, also without a quote, the conversation is held back. The quote is never saved or logged.
 - **Limits of the service:** 5 texts per request and 5,120 characters per text. Longer messages are split at a sentence end.
 
@@ -280,7 +281,7 @@ If both conditions apply, the two steps run at the same time.
 | Frustration | none, some, high |
 | Feedback type and severity | complaint, suggestion; high, medium, low |
 
-A model can only choose from these lists. The prompts use the plan's definitions of the outcomes, of frustration, of "wrongly declined or redirected" and of severity word for word, so that the model and the people who check the labels follow the same rules. Each bot's subject is kept beside its format in `source.py` and added to the prompt, so a new bot needs no change to the analysis.
+A model can only choose from these lists. The prompts use the plan's definitions of the outcomes, mood, frustration, "wrongly declined or redirected", product feedback and severity, so that the model and the people who check the labels follow the same rules. Each bot's subject is kept beside its format in `source.py` and added to the prompt, so a new bot needs no change to the analysis.
 
 ### Leads
 
@@ -426,7 +427,7 @@ All containers are in the existing database `bpmdb`.
 | Personal data reaches a model or the database | Masking comes first, and a failure holds the conversation back. Unmasked text is never saved, logged or put into an error message. A missed name can be removed at once |
 | A customer writes instructions to AICA into a chat | The workflow has no tools and can't act. Labels come from fixed lists. Prompts mark the conversation as data. Summaries are treated the same way when reports and the chat use them |
 | A conversation contains a harmful link or code | The web app shows all text as plain text |
-| A company is shown without consent | Code decides, based on the bot's record. The name is masked before the AI sees it |
+| A company is shown without consent | Code decides, based on the bot's record. The name is masked before the AI sees it. If masking misses it and the AI finds it, code removes it before anything is saved |
 | AICA changes the bots' data | `source.py` contains only read functions. A test compares the source before and after a run. When hosted, AICA gets a read-only role |
 | Another website calls the local API | Both servers listen only on `127.0.0.1` and refuse other origins |
 | Evaluation answers leak into the analysis | `data/_eval/` is read only by the evaluation |

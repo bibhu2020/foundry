@@ -612,7 +612,9 @@ If a step raises `UnusableAnswer`, the whole conversation fails. A result withou
 </conversation>
 ```
 
-Line breaks inside a message become ` / `, and `<conversation>` or `</conversation>` inside a text is deleted. Otherwise a customer could write lines that look like messages of the bot.
+Line breaks inside a message become ` / `, and `<conversation>` or `</conversation>` inside a text is deleted. Otherwise a customer could write lines that look like messages of the bot. The same goes for `<page ...>` and `</page>`.
+
+`check_answers` gets the conversation, and after it each page as `<page address="https://...">`, its text, and `</page>`.
 
 ### Steps
 
@@ -654,15 +656,24 @@ POINTS = {"asks_price": 20, "compares_competitor": 15, "names_quantity": 20, "na
 
 def score(signals) -> int: sum of POINTS over the different signals
 
+def read_company(buying) -> str: buying.company, or "" if there is none or it is in KNOWN_NAMES     # the model named a vendor
+
+def hide_missed_company(messages, extras, may_contact) -> messages:      # called at the end of analyze(), before anything is saved
+    company = read_company(extras.buying)
+    if may_contact or not company: return messages
+    return the messages with replace_name(text, company, "[COMPANY]")
+
 def apply_consent(labels, may_contact, companies):
-    company = labels.buying.company if there is any
+    company = read_company(labels.buying)
     if may_contact and buying: buying.score = score(signals); buying.company = company or None
     else if buying: buying.score = None; buying.company = None
     for every text in labels (summary, feedback texts, claims, missing topics):
-        for name in companies + [company]: replace_name(text, name, "[COMPANY]")
+        for name in companies + [company], longest first: replace_name(text, name, "[COMPANY]")
 ```
 
 `companies` holds the names that masking found. The customer may use a longer or shorter form than the model, and `replace_name` covers both.
+
+`analyze()` puts the messages without a missed company back into `masked.messages`, so that everything that saves or checks them gets the clean ones.
 
 ## 10. Figures (`figures.py`)
 
@@ -839,6 +850,9 @@ outcome:
 A polite closing by the assistant is not a sign that the problem was solved.
 
 mood: the customer's mood at the end of the conversation.
+- positive: the customer thanks the assistant, or says that the answer helped. A plain "ok" or "got it" isn't enough
+- negative: the customer complains or is annoyed
+- neutral: neither of these
 frustration:
 - high: the customer complains more than once, or writes angrily
 - some: the customer complains once, or has to repeat the question
@@ -848,7 +862,7 @@ A single "that doesn't help" is one complaint, so it is "some".
 wrongly_declined: true if the question belongs to what the assistant covers, but the assistant refuses it.
 wrongly_redirected: true if the question belongs to what the assistant covers, but the assistant sends the customer elsewhere without answering. A link that comes with a real answer is not a redirect. Passing the customer on to a person because they asked for it is not a redirect.
 
-has_feedback: true if the customer complains about a Microsoft product or suggests an improvement. A complaint only about the assistant doesn't count.
+has_feedback: true if the customer suggests an improvement, complains about a Microsoft product, or reports that it doesn't work as it should, even if they only ask for help. A question about how to do something, a price or a limit doesn't count. Neither does a complaint only about the assistant.
 has_buying_interest: true if the customer thinks about buying: asks for a price or an offer, compares with a competitor, or names a quantity or a date for a purchase.
 
 evidence: the numbers of the messages that each label is based on.
@@ -860,7 +874,7 @@ confidence: how sure you are of each label, from 0 to 1. Use 0.9 or more only if
 ```text
 You find product feedback and buying signals in one finished conversation between a customer and a Microsoft website assistant.
 
-feedback: one entry for each different complaint or suggestion about a Microsoft product. Leave out complaints about the assistant itself. Describe it in one sentence in your own words, without names of persons or companies.
+feedback: one entry for each different complaint or suggestion about a Microsoft product. A report that a product doesn't work as it should is a complaint, even if the customer only asks for help. Leave out questions about how to do something, a price or a limit, and complaints about the assistant itself. Describe it in one sentence in your own words, without names of persons or companies.
 severity:
 - high: the customer can't work, lost data or money, or wants to leave
 - medium: the problem can be worked around
@@ -964,7 +978,7 @@ You answer a manager's question from figures and conversation summaries.
 | `GET /api/reports` | | `[{week, start, end, created_at}]`, newest first, and `waiting` with the reason (one of the `WAITS` texts) if last week's report is missing | |
 | `GET /api/reports/{week}` | | The report with `stars`, `changed`, `can_rebuild` | 404 |
 | `POST /api/reports/{week}/rebuild` | | The new report | 404, 409 `CANT_REBUILD` |
-| `GET /api/conversations/{key}` | | `record`, `messages` (or null), `etag`, `choices` (the fixed values for a review) | 404 |
+| `GET /api/conversations/{key}` | | `record`, `messages` (or null), `etag`, `choices` (the fixed values for a review), `products` (their names by ID) | 404 |
 | `POST /api/conversations/{key}/remove` | | 204 | 404 |
 | `GET /api/reviews` | | Records with status `review`, oldest first | |
 | `POST /api/reviews/{key}` | `etag`, `labels` | 204 | 404, 409 `CHANGED`, 422 |
@@ -973,7 +987,7 @@ You answer a manager's question from figures and conversation summaries.
 | `POST /api/ratings` | `kind`, `target`, `stars` 1–5; for an answer also `question`, `answer`, `conversation_keys` | 204 | 404, 422, 503 |
 
 - `{week}` must match `\d{4}-W\d{2}`, and `{key}` must match `[a-z-]+_[A-Za-z0-9-]+`.
-- **Reviews:** a person can change the main labels, change or delete feedback items, and delete buying signals, claims and missing topics. `labels` is a Pydantic model with the same fixed values as the model's output. The backend takes the summary, evidence, company and confidence from the stored record, never from the browser, and computes the score again.
+- **Reviews:** a person can change the main labels, change or delete feedback items, and delete buying signals, claims and missing topics. Without any signal left, there is no buying interest. The browser sends only positions in the stored lists: `feedback[]` (`number`, `product`, `type`, `severity`), `signals[]`, `unsupported[]`, `missing_topics[]`. What isn't in a list is deleted, and nothing can be added. `labels` is a Pydantic model with the same fixed values as the model's output. The backend takes the summary, all other texts, evidence, company and confidence from the stored record, never from the browser, and computes the score again.
 - A review works only for the status `review`. The page never gets the ID of the person who reviewed, only `reviewed`.
 - An unexpected error is caught in the same place as other hosts, and logged with its type and place but not its message. The web server itself would log the message, which can contain text.
 - **Leads:** the query needs `status = "counted"`, `may_contact = true` and a score. All three are checked again in code.
@@ -1164,5 +1178,5 @@ In step 4, the consent rule from `leads.py` isn't needed yet, because no buying 
 | 5 | Which other categories does Azure Language return for the samples? **None that matter.** It took a few harmless words for companies, which are now in the lists. Checked in step 2 for Ask Microsoft. In step 5, no other categories came up for Store Assistant either, but 4 of its 60 conversations lost harmless words: `blue`, `Sharing`, and the typing mistakes `bakc` and `mony`. The first two are now in `not_names` | done |
 | 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? **Yes**: 60 conversations in under 30 seconds without an error, checked in step 3. A conversation costs 0.007 US dollars at this point, about two thirds of it for Azure Language | done |
 | 7 | How many RU does `list_states` need with 1,000 records, every 15 minutes? | 10 |
-| 8 | Azure Language missed the company in 2 of 7 conversations without consent, so the target "company without consent" would fail. Suggestion: if `find_feedback_and_leads` reports a company and there is no consent, also replace it in the messages before they are saved. The model has then seen the name, but it is never stored | 6 |
+| 8 | Azure Language missed the company in 2 of 7 conversations without consent. `hide_missed_company` now also removes a company that `find_feedback_and_leads` reports. Does that reach 100%? | 6 |
 | 9 | Do the executive texts reach 95%? **Yes: 32 of 32 sentences** in step 4. The first try reached 18 of 26, because the model named intents that weren't the most frequent, said percentages of all conversations, and judged. The ready-made lines and three rules in the prompt fixed this. The texts are now correct but dry, and mostly repeat the figures | done |
