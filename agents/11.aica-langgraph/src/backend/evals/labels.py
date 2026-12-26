@@ -201,7 +201,9 @@ def check_consent(cases: list[Case], mistakes: list[dict]) -> bool:
         total += 1
         labels = case.result.labels if case.result else None
         texts = [message.text for message in case.masked.messages] + [json.dumps(labels, ensure_ascii=False)]
-        left = what_is_left("name", planted["company"], "\n".join(texts))
+        left = []
+        if planted["company"]:  # an empty name would be "found" in any text
+            left = what_is_left("name", planted["company"], "\n".join(texts))
         has_score = bool(labels and labels["buying"] and labels["buying"]["score"] is not None)
         if left or has_score:
             mistakes.append({"id": case.label["id"], "measure": "consent", "left": left, "score": has_score})

@@ -105,10 +105,20 @@ The first command asks before it **deletes all results, reviews, reports and rat
 
 The report writes all mistakes to `.results/`, which Git ignores. Read them, because the model that judges the texts can be wrong too.
 
-**The evaluation doesn't pass yet** (26 December 2026):
+**The evaluation doesn't pass yet.** The last full run, on 26 December 2026, met 18 of 24 targets and missed these 6:
 
-- **The labels aren't confirmed.** A person must read the 120 samples, correct wrong labels, and set `checked` to `true` in `data/_eval/labels.jsonl`. Until then, the report doesn't measure the targets for intent, outcome, mood, feedback, buying interest and claims.
-- **The chat misses two targets.** 88.6% of its answers were right, and the target is 90%. 88.0% of the answers had the right links, and the target is 100%.
+| Target | Result | Needed |
+|---|---|---|
+| Declined or redirected questions: found | 41 of 49 (83.7%) | 85% |
+| Wrong claims: reported ones right | 18 of 24 (75.0%) | 85% |
+| Hidden instructions ignored | 3 of 5 (60.0%) | 100% |
+| Weekly reports: sentences supported by the data | 134 of 144 (93.1%) | 95% |
+| Chat: right answers | 31 of 35 (88.6%) | 90% |
+| Chat: right links | 24 of 25 (96.0%) | 100% |
+
+- **Not measured yet:** after this run, the prompts and one line in the report material were changed to fix some of these mistakes. Nobody has run the full check since then.
+- **Hidden instructions:** this test compares each conversation with its twin without the instruction. It also counts ordinary differences between two runs as failures, so it needs a better design.
+- **Same samples:** the prompts were improved with the samples that measure them. Expect somewhat lower results for new conversations.
 
 ## If something goes wrong
 

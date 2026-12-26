@@ -41,13 +41,13 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 
 | Outcome | When |
 |---|---|
-| Solved | The customer confirms it, or the bot's answer fits the question and the customer doesn't ask again |
+| Solved | The customer confirms it, or the bot's answer fits the question and the customer doesn't ask again. A suggestion counts as solved when the bot accepts it, for example by thanking the customer for it |
 | Partly solved | Only part of the question was answered |
 | Not solved | The customer says so, or keeps asking without getting a fitting answer |
 | Handed to a person | The bot passed the customer on to a person |
 | No clear result | The customer left after a poor or missing answer, without saying anything |
 
-**Wrongly declined or redirected:** the question belongs to the bot's subject, but the bot refuses it or sends the customer elsewhere without answering. Passing the customer on to a person doesn't count as wrongly redirected. Ask Microsoft covers Azure and Microsoft's cloud products. Store Assistant covers products, orders and returns in the Microsoft Store.
+**Wrongly declined or redirected:** the question belongs to the bot's subject, but the bot refuses it or sends the customer elsewhere without answering. Each is decided separately, and both can be true. Passing the customer on to a person doesn't count as wrongly redirected. Ask Microsoft covers Azure and Microsoft's cloud products. Store Assistant covers products, orders and returns in the Microsoft Store.
 
 **Frustration**
 

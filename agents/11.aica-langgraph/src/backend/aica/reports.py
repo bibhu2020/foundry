@@ -208,7 +208,8 @@ def make_totals(name: str, figures: dict) -> list[str]:
             line += f" Wrongly declined: {declined}, wrongly redirected: {redirected}."
         if name in ("content_gaps", "ai_risks"):
             line += (
-                f" Claims checked: {found['claims_checked']}. Not found on the page that they cite: "
+                f" Claims checked: {found['claims_checked']} (single claims, not conversations). "
+                "Not found on the page that they cite: "
                 f"{count_all(found['unsupported'])} claims, which cite {len(found['unsupported'])} different pages."
             )
         lines.append(line)
