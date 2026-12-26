@@ -20,10 +20,9 @@ AT_THE_SAME_TIME = 5  # questions
 
 
 def read_questions() -> list[dict]:
-    """All questions that the documents can answer."""
+    """All test questions."""
     lines = (DATA_DIR / "_eval" / "questions.jsonl").read_text().splitlines()
-    questions = [json.loads(line) for line in lines]
-    return [question for question in questions if question["kind"] == "answerable"]
+    return [json.loads(line) for line in lines]
 
 
 def make_turn(question: str, answer: str, outcome: str) -> Turn:
@@ -66,27 +65,30 @@ async def find_documents(question: dict) -> tuple[list[str], str]:
 
 
 async def check_question(question: dict, limit: asyncio.Semaphore) -> bool:
-    """Search for one question and print the result."""
+    """Search for one question. Prints the details if a source is missing."""
     async with limit:
         paths, query = await find_documents(question)
     missing = [path for path in question["sources"] if path not in paths[:FIRST_DOCUMENTS]]
     if not missing:
-        print(f"PASSED  {question['id']}")
         return True
     print(f"FAILED  {question['id']} {question['question']}\n  query: {query}\n  missing: {missing}\n  found: {paths}")
     return False
 
 
+async def check_questions(questions: list[dict]) -> list[bool]:
+    """Whether the search found all sources, for each question that the documents can answer."""
+    graph.show_progress = lambda text: None  # the nodes run outside the workflow here, so nobody is listening
+    limit = asyncio.Semaphore(AT_THE_SAME_TIME)
+    answerable = [question for question in questions if question["kind"] == "answerable"]
+    return await asyncio.gather(*(check_question(question, limit) for question in answerable))
+
+
 async def main() -> int:
     """Check all questions. Returns the exit code."""
-    graph.show_progress = lambda text: None  # the nodes run outside the workflow here, so nobody is listening
-    questions = read_questions()
-    limit = asyncio.Semaphore(AT_THE_SAME_TIME)
     try:
-        results = await asyncio.gather(*(check_question(question, limit) for question in questions))
+        results = await check_questions(read_questions())
     finally:
         await close_all()
-
     share = sum(results) / len(results)
     print(f"{sum(results)} of {len(results)} passed ({share:.0%}). Target: {TARGET:.0%}")
     return 0 if share >= TARGET else 1

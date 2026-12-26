@@ -10,6 +10,7 @@ from srebuddy.workflow.prompts import AnswerDraft, Statement, Step
 
 CODE_SPAN = r"`([^`]+)`"  # `text in backticks`, which may go over several lines
 BOLD_SPAN = r"\*\*([^*\n]+)\*\*"  # **the name of a button**
+QUOTED_SPAN = r'["“]([^"“”\n]+)["”]'  # "an error message"
 
 
 def find_problems(draft: AnswerDraft, chunks: list[Chunk], sources: list[Source]) -> list[str]:
@@ -65,10 +66,20 @@ def check_code_spans(text: str, cited_chunks: list[Chunk], chunks: list[Chunk]) 
     problems = []
     for span in re.findall(CODE_SPAN, text):
         if re.search(r"\s", span.strip()):  # it has a space or a line break
-            problems += check_lines(span, cited_chunks)  # it may be a command
+            if span.strip() not in find_quoted_texts(cited_chunks):  # an error message is fine
+                problems += check_lines(span, cited_chunks)  # it may be a command
         elif not is_whole_word_in(span.strip(), chunks):
             problems.append(f"Not an exact copy: {span}")
     return problems
+
+
+def find_quoted_texts(chunks: list[Chunk]) -> set[str]:
+    """Every whole text in quotation marks, except in image descriptions."""
+    texts = set()
+    for chunk in chunks:
+        if not chunk.is_generated:
+            texts.update(text.strip() for text in re.findall(QUOTED_SPAN, chunk.content))
+    return texts
 
 
 def is_whole_word_in(word: str, chunks: list[Chunk]) -> bool:

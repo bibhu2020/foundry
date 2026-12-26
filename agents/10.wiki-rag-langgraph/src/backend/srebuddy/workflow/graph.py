@@ -3,18 +3,20 @@
 build_graph() at the end shows the order of the nodes. Each node returns only the fields that it changes.
 """
 
+import re
 import time
 import uuid
 from dataclasses import asdict
 
-from azure.core.exceptions import AzureError
+from azure.core.exceptions import AzureError, ServiceRequestError, ServiceResponseError
 from langchain_core.messages import AIMessage
 from langgraph.config import get_stream_writer
 from langgraph.graph import END, START, MessagesState, StateGraph
 from langgraph.graph.state import CompiledStateGraph
+from langgraph.types import RetryPolicy
 
 from srebuddy import search_index, secrets_scan, store
-from srebuddy.clients import chat
+from srebuddy.clients import answer_chat, chat
 from srebuddy.config import CODE_VERSION, COMPRESS_AFTER_TOKENS, COMPRESS_AFTER_TURNS, MAX_DRAFTS, MAX_SEARCHES
 from srebuddy.models import Chunk, Source, Turn
 from srebuddy.workflow import checks
@@ -28,6 +30,9 @@ from srebuddy.workflow.prompts import (
     Understanding,
 )
 from srebuddy.workflow.render import render
+
+# Search once more if the connection breaks
+SEARCH_RETRY = RetryPolicy(max_attempts=2, retry_on=(ServiceRequestError, ServiceResponseError))
 
 
 class State(MessagesState):
@@ -123,10 +128,20 @@ async def understand(state: State) -> dict:
         query = question
     return {
         "query": query,
-        "applications": result.applications,
+        "applications": keep_named(result.applications, prompt),
         "exact_terms": result.exact_terms,
         "include_inactive": result.include_inactive,
     }
+
+
+def keep_named(applications: list[str], text: str) -> list[str]:
+    """Only the applications that the text names. The model sometimes guesses one, which would hide the right document."""
+    named = []
+    for application in applications:
+        short_name = application.split()[-1]  # "News" for "AgenticAI News"
+        if short_name.lower() in text.lower():
+            named.append(application)
+    return named
 
 
 async def retrieve(state: State) -> dict:
@@ -161,8 +176,10 @@ async def answer(state: State) -> dict:
     if state["problems"]:
         problems = "\n".join(f"- {problem}" for problem in state["problems"])
         prompt += f"\n\nYour last draft had these problems. Write the answer again without them:\n{problems}"
-    model = chat.with_structured_output(AnswerDraft)
+    model = answer_chat.with_structured_output(AnswerDraft)
     draft = await model.ainvoke([("system", ANSWER_PROMPT), ("human", prompt)])
+    for step in draft.steps:
+        step.code = remove_backticks(step.code)
     return {"draft": draft, "drafts": state["drafts"] + 1}
 
 
@@ -248,6 +265,12 @@ def write_passages(chunks: list[Chunk], sources: list[Source]) -> str:
     return "\n\n".join(passages)
 
 
+def remove_backticks(code: str) -> str:
+    """The code without a pair of backticks around all of it, which is only formatting: "`ls`" becomes "ls"."""
+    match = re.fullmatch(r"`([^`]+)`", code.strip())
+    return match[1] if match else code
+
+
 def decide_outcome(draft: AnswerDraft | None, problems: list[str]) -> str:
     """How a search ended."""
     if draft is None or not draft.answerable:
@@ -302,7 +325,7 @@ def build_graph() -> CompiledStateGraph:
     graph.add_node("remove_secrets", remove_secrets)
     graph.add_node("load_history", load_history)
     graph.add_node("understand", understand)
-    graph.add_node("retrieve", retrieve)
+    graph.add_node("retrieve", retrieve, retry_policy=SEARCH_RETRY)
     graph.add_node("broaden", broaden)
     graph.add_node("answer", answer)
     graph.add_node("check", check)

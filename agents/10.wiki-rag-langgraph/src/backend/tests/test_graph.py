@@ -5,7 +5,7 @@ import random
 import string
 
 import pytest
-from azure.core.exceptions import AzureError
+from azure.core.exceptions import AzureError, ServiceRequestError
 from srebuddy import search_index, store
 from srebuddy.workflow import graph
 from srebuddy.workflow.prompts import NewQuery, Understanding
@@ -78,6 +78,7 @@ class Services:
 def services(monkeypatch):
     services = Services()
     monkeypatch.setattr(graph, "chat", services)
+    monkeypatch.setattr(graph, "answer_chat", services)
     monkeypatch.setattr(graph, "compress_conversation", services.compress_conversation)
     monkeypatch.setattr(search_index, "find_chunks", services.find_chunks)
     monkeypatch.setattr(store, "load_conversation", services.load_conversation)
@@ -85,7 +86,7 @@ def services(monkeypatch):
     return services
 
 
-def ask(services, replies: list, question: str = "Why?") -> dict:
+def ask(services, replies: list, question: str = "Why is Meridian slow?") -> dict:
     """Run the whole workflow, and check that the model was asked exactly as often as expected."""
     services.replies = list(replies)
     workflow_input = {"messages": [("human", question)], "user_id": "me", "conversation_id": "c1"}
@@ -105,8 +106,18 @@ def test_a_normal_answer(services):
     assert services.searches == [("full question", ["Meridian"])]
     turn = services.saved_turns[0]
     assert turn["id"] == result["answer_id"]
-    assert (turn["question"], turn["query"], turn["found"]) == ("Why?", "full question", ["restart"])
+    assert (turn["question"], turn["query"], turn["found"]) == ("Why is Meridian slow?", "full question", ["restart"])
     assert services.compressed == 0
+
+
+def test_an_application_that_nobody_named_is_ignored(services):
+    ask(services, [SEARCH, GOOD_DRAFT], question="Why is it slow?")
+    assert services.searches == [("full question", [])]
+
+
+def test_a_named_application_is_kept():
+    guesses = ["AgenticAI News", "AgenticAI Options"]
+    assert graph.keep_named(guesses, "The news app is down") == ["AgenticAI News"]
 
 
 def test_out_of_scope(services):
@@ -145,6 +156,14 @@ def test_a_draft_with_problems_is_written_again(services):
     result = ask(services, [SEARCH, BAD_DRAFT, GOOD_DRAFT])
     assert result["outcome"] == "answered"
     assert "Not an exact copy: rm -rf /" in services.prompts[-1]
+
+
+@pytest.mark.parametrize(
+    ("code", "expected"),
+    [("`ls -l`", "ls -l"), ("ls -l", "ls -l"), ("echo `date`", "echo `date`"), ("`a` and `b`", "`a` and `b`")],
+)
+def test_backticks_around_a_whole_command_are_removed(code, expected):
+    assert graph.remove_backticks(code) == expected
 
 
 def test_two_drafts_with_problems_are_never_shown(services):
@@ -186,6 +205,22 @@ def test_the_model_sees_the_summary_and_the_latest_turns(services):
     assert "the summary" in services.prompts[0]
     assert "earlier answer" in services.prompts[0]
     assert "earlier answer" not in services.prompts[1]  # answers come only from the documents
+
+
+def test_a_broken_connection_is_tried_once_more(services, monkeypatch):
+    errors = [ServiceRequestError("connection reset")]
+
+    async def find_chunks(*args):
+        if errors:
+            raise errors.pop()
+        return await services.find_chunks(*args)
+
+    monkeypatch.setattr(search_index, "find_chunks", find_chunks)
+    assert ask(services, [SEARCH, GOOD_DRAFT])["outcome"] == "answered"
+
+    errors += [ServiceRequestError("connection reset"), ServiceRequestError("connection reset")]
+    with pytest.raises(ServiceRequestError):
+        ask(services, [SEARCH])
 
 
 def test_an_answer_without_storage(services):

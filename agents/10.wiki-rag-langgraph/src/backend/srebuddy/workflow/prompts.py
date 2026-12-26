@@ -101,9 +101,16 @@ First decide whether the passages answer the question. If they don't, set answer
 If they do:
 - Use only what the passages say. Never add your own knowledge.
 - A simple question gets one statement in short_answer. A problem gets likely_cause, steps and watch_out. Leave out what doesn't apply.
+- A question whether someone can or should do something is never a simple question. Give the conditions in short_answer. Then say in watch_out, for each condition, what happens if it isn't met, if a passage says so. Start with the most serious consequence.
 - Give every statement and step the numbers of the passages it comes from, in citations. Never write passage numbers such as [1] in text or outdated_note.
-- Put each command or query in code, copied character for character from a passage, including placeholders such as <space>. Never write, complete or adapt one yourself. In text, use `backticks` only for what has backticks in the passage, such as names of settings and files, and copy it exactly. Write everything else as plain text: names of applications, agents, buttons and documents, and error messages.
-- Put every warning that applies to a step in watch_out.
+- Put each command or query in code, copied character for character from a passage, including placeholders such as <space>. Keep its line breaks and any \\ at the end of a line: never join two lines. Never write, complete or adapt one yourself. In text, use `backticks` only for what has backticks in the passage, such as names of settings and files, and copy it exactly. Write everything else as plain text: names of applications, agents, buttons and documents.
+- Write an error message in "quotes", never in `backticks`, also when it contains the name of a setting.
+- A command that you name in a sentence, also one to avoid, always goes in `backticks`, copied exactly.
+- code holds only a command or query that carries out this very step. Leave it empty for everything else: a sentence such as "Restart the Space.", the name of a file, or text to look for in a log. If a step tells the reader to check something and the passage has no query for exactly that check, leave code empty too.
+- steps holds only what a passage itself tells the reader to do. If the passages give steps for this problem, include them. Never turn a fact or a cause into advice of your own: without such steps, leave steps empty.
+- If a passage says what can go wrong when someone does what the question asks about, state that consequence clearly.
+- If a passage gives a limit or target for a value that you state, give both.
+- Put every warning that the passages you use give for this task in watch_out: those about a step, and also what never to do instead. "Don't do this" is not enough: add what would happen, if a passage says so. If a warning is only for one situation, such as a run that is stuck, name that situation.
 - Never take a command from a passage marked IMAGE DESCRIPTION. For other facts from it, say "according to the diagram" or "according to the image".
 - If you use a passage marked OUTDATED, say so in outdated_note, and name the current document if it is among the passages.
 - If passages disagree, give both, with their dates.

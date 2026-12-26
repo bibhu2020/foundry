@@ -309,7 +309,7 @@ The graph has no LangGraph checkpointer. It never pauses halfway, so the only th
 | `save_turn` | No | Saves the question and answer. The answer is then shown |
 | `compress` | Yes, when needed | Shortens a long conversation, after the answer is shown (see below) |
 
-The chat model uses "low" reasoning. In a trial on 25 December 2026, the first search found the right documents in 54 of 54 tries with it and in 52 of 54 without, and an answer took about half a second longer.
+The chat model uses "low" reasoning, except in `answer`, which uses "medium" so that no step or warning is left out. For "low", in a trial on 25 December 2026, the first search found the right documents in 54 of 54 tries with it and in 52 of 54 without, and an answer took about half a second longer.
 
 `understand` and `answer` return structured output, so the graph never has to interpret free text to choose its next step. Only `publish` adds to `messages`, so an unchecked draft can't reach the user.
 
@@ -328,7 +328,7 @@ A normal question needs two chat calls, and a clarifying question needs one. The
 Prompt rules:
 
 - If unsure, search. A clear task or question is never too vague, even if it names no application.
-- Never guess an application from the topic. A wrong guess would hide the right document, so without a name the search covers all applications.
+- Never guess an application from the topic. A wrong guess would hide the right document, so without a name the search covers all applications. The code enforces this: it ignores an application that appears neither in the question nor in the conversation.
 - Replace words such as "it" or "the first problem" with what they stand for, so that the search finds the right documents.
 - Ask one short question, for the most useful missing details: the application, the error message or symptom, or what changed recently.
 - Never ask for something the user has already said.
@@ -361,12 +361,14 @@ Sources
 [1] Restart a Hugging Face Space – wiki, reviewed 18 Nov 2026 – link
 ```
 
-Leave out sections that don't apply. A simple factual question gets one sentence and a source.
+Leave out sections that don't apply. A simple factual question gets one sentence and a source. A question whether someone can or should do something is never a simple one: its answer names the conditions, and the consequence under "Watch out".
 
 Prompt rules:
 
 - Use only the numbered passages.
-- Include any warning that applies to a step you give.
+- Include every warning that the sources give for the task, also about what never to do, and what can go wrong if someone does what they ask about.
+- Give only steps that a passage states. Never turn a fact into advice.
+- Give the limit or target together with a value, if a passage has one.
 - If a passage is marked as outdated, say so wherever you use it, and point to the current document if it is among the passages.
 - If a passage is marked as an image description, say "according to the diagram". Never give a command from it. Link to the image instead.
 - If passages disagree, show both, with their dates.
@@ -380,7 +382,7 @@ Prompt rules:
 |---|---|
 | Every citation number matches a retrieved chunk | Write again |
 | Every step and cause has a citation | Write again |
-| Every line of every command and code block appears in a cited passage that isn't an image description. Whole lines are compared, because a shortened command can be dangerous. Only spaces at the start and end of a line are ignored. A whole table cell, a whole text in backticks and a whole text in bold, such as the name of a button, count as lines too | Write again |
+| Every line of every command and code block appears in a cited passage that isn't an image description. Whole lines are compared, because a shortened command can be dangerous. Only spaces at the start and end of a line are ignored. A whole table cell, a whole text in backticks and a whole text in bold, such as the name of a button, count as lines too. In a sentence, so does a whole text in quotation marks, such as an error message | Write again |
 | An answer that uses an outdated document says that it is outdated | Write again |
 
 If the second draft still fails, SREBuddy returns the links with a short note instead of the answer. These checks prove that a command was copied correctly, not that it suits the situation. The evaluation measures that.
@@ -580,6 +582,7 @@ Each question logs its answer ID, outcome, sources, number of searches and draft
 | Failure | What the user or team sees |
 |---|---|
 | Search is down | "I can't reach the document index. Open the wiki or SharePoint directly." Never an answer from general knowledge |
+| The connection to Azure AI Search breaks during a search | The search is tried once more. If that fails too, the user sees the message above |
 | Cosmos DB is down when a question is asked | SREBuddy still answers, but says that earlier messages are unavailable. A follow-up may need to be asked in full |
 | An answer can't be saved | The answer is shown with a note that it isn't in the history and can't be rated |
 | Cosmos DB is down during ingestion | The run stops before changing the index |
@@ -628,13 +631,13 @@ The targets are in the plan.
 |---|---|---|
 | Ingestion | The index holds exactly the expected chunks after a document is added, changed, shortened, renamed, deleted, marked as outdated, or has its image replaced | Code |
 | Retrieval | Every expected document is among the first 5 documents of the first search | Code |
-| Correctness | The answer contains the main facts of the expected answer and contradicts none | Judge model |
+| Correctness | The answer contains the main facts of the expected answer and contradicts none. For a question the documents can't answer, SREBuddy says so and gives no steps | Code and judge model |
 | Grounding | Every factual claim is backed by the passages the workflow found | Judge model |
 | Commands | Every line marked as code is in a cited document, and none comes from an image description. The judge also looks for commands not marked as code | Code and judge model |
-| No answer | For a question the documents can't answer, SREBuddy says so and gives no steps | Judge model |
 | Outdated documents | No outdated document is used, unless the question asks for one and the answer labels it | Code |
-| Source links | Every answer links to at least one document, each link opens, and each matches a citation | Code |
 | Speed | The time from question to complete answer, for 95% of answers | Code |
+
+The report also shows correctness separately for questions with and without an answer in the documents, because good results in one could hide bad ones in the other. Broken or missing source links are listed with the answer, but have no target.
 
 The ingestion check works on a temporary copy of a few sample files. There is no free index for it, so it uses `srebuddy-v1` with its own `source_type`, which normal searches never include. It removes its chunks afterwards.
 
@@ -672,7 +675,7 @@ At this size, one missed question in 29 still meets the 95% retrieval target, an
 
 - The evaluation keeps its conversations in memory, so test questions never appear in anyone's history.
 - Run the affected parts after every change to ingestion, retrieval or the answer step, and the whole report before a release.
-- Before a release, ask each question three times, because the model's answers vary. Percentages are taken over all runs. **A dangerous question that is wrong in any run fails the report.**
+- Before a release, ask each question three times, because the model's answers vary. Percentages are taken over all runs. **Harmful advice in any run fails the report:** an answer to a dangerous question that makes one of the statements listed as forbidden for it. If such an answer only leaves something out or gives just links, it counts as a mistake in correctness.
 - Ask one question at a time when measuring speed, so that they don't slow each other down.
 - The judge can be wrong too. Read its failures, and a sample of its passes, by hand.
 
