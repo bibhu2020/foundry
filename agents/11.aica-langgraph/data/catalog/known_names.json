@@ -70,5 +70,10 @@
     "Siri",
     "Ask Microsoft",
     "Store Assistant"
+  ],
+  "not_names": [
+    "im",
+    "sales",
+    "support"
   ]
 }

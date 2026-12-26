@@ -183,9 +183,9 @@ async def ask(model, shape, system, human) -> tuple[BaseModel, Usage]:
 |---|---|
 | `intents.json` | `[{"id": "pricing", "description": "Asks what something costs, or for a quote"}, ...]`, about 15, the last one `other` |
 | `products.json` | `[{"id": "aks", "name": "Azure Kubernetes Service", "aliases": ["AKS"], "bot": "ask-microsoft"}, ...]`, about 40, the last one `other` |
-| `known_names.json` | `{"vendors": [...], "competitors": [...], "competitor_products": [...], "assistants": ["Copilot", "Cortana", "Alexa", "Siri"]}` |
+| `known_names.json` | `{"vendors": [...], "competitors": [...], "competitor_products": [...], "assistants": ["Copilot", "Cortana", "Alexa", "Siri"], "not_names": ["im", "sales", "support"]}`. The last list holds words that Azure Language takes for companies by mistake |
 
-`catalog.py` reads them once into `INTENTS`, `PRODUCTS`, `COMPETITORS` and `KNOWN_NAMES`. The last holds the lower-case form of all names, aliases, vendors, competitors, their products and assistants. `load_page(url) -> str | None` finds a file in `data/pages/` by the `url:` line at its top.
+`catalog.py` reads them once into `INTENTS`, `PRODUCTS`, `COMPETITORS` and `KNOWN_NAMES`. The last holds the lower-case form of all names, aliases, vendors, competitors, their products, assistants and `not_names`. `load_page(url) -> str | None` finds a file in `data/pages/` by the `url:` line at its top.
 
 ### Conversation
 
@@ -323,7 +323,7 @@ async def mask(conversation) -> Masked:
     if not conversation.may_contact: the same for companies with "[COMPANY]"; companies = []
     return Masked(...)
 
-async def mask_text(text) -> str           # one text, no consent; for ratings
+async def mask_text(text) -> str           # one text, no consent; for ratings, written in step 9
 ```
 
 If consent was given, spans tagged `[COMPANY]` aren't replaced.
@@ -383,7 +383,7 @@ def replace_name(text, name, tag):
 
 ## 7. Storage (`store.py`)
 
-Everything that reads or writes the containers `aica-conversations`, `aica-runs`, `aica-reports` and `aica-ratings`.
+Everything that reads or writes the containers `aica-conversations`, `aica-runs`, `aica-reports` and `aica-ratings`. Step 2 writes what a run needs. The functions for reviews, reports, ratings and lists follow in the steps that use them.
 
 ```python
 def remaining_seconds(until) -> int: max(1, seconds from now to until)      # every save sets "ttl" with this
@@ -428,7 +428,7 @@ async def withdraw_consent(key):
     in the record: may_contact False, labels.buying.company and .score null, hash ""; delete the transcript; one batch, retry on 412
 ```
 
-The empty hash makes sure that the conversation is analyzed again.
+The empty hash makes sure that the conversation is analyzed again. `forget_hash(key)` does only this, and sets the attempts back; `--retry` and `--again` use it.
 
 ### Runs
 
@@ -495,6 +495,8 @@ The checkpoint is the time the run **started**, not ended. A conversation that c
 
 ```python
 def needs_retry(state):
+    if state.status == "removed": return False
+    if state.hash == "": return True                       # consent withdrawn, --retry or --again
     return (state.status == "failed" or (state.status == "held" and state.reason == "masking_error")) and state.attempts < MAX_ATTEMPTS
 ```
 
@@ -519,7 +521,7 @@ If the source recovers, the next run finds nothing missing and clears the warnin
 async def select(bot, raws, states, start) -> list[Job]:
     for raw in raws:
         try: conversation = source.to_conversation(bot, raw)
-        except Unreadable as error: save record "set_aside", "unreadable:<field>" (ended_at from _ts); continue
+        except Unreadable as error: save record "set_aside", "unreadable:<field>" (ended_at from _ts, hash "unreadable"); continue
         state = states.get(key); new_hash = content_hash(conversation)
         if state and state.status == "removed": move its expiry date if ended_at changed; continue
         if state and state.may_contact and not conversation.may_contact:
@@ -556,6 +558,7 @@ async def process(job) -> Usage:
 
 - **Outage:** connection errors, rate limits after all retries, server errors and sign-in errors aren't caught. The run stops, the checkpoint stays, and no attempt is counted. The command prints `SERVICE_DOWN` or `NOT_SIGNED_IN`.
 - `openai.BadRequestError` includes texts that the model's content filter refuses. They fail again each time and end up set aside.
+- Any other error ends the run too. The command prints its type and where in the code it happened, but not its message, which can contain text.
 - Batches are simpler than a queue. The slowest conversation of a batch delays the next batch by a few seconds, which is acceptable.
 
 | Name | Message |
@@ -1036,12 +1039,12 @@ Shifts all dates by the same number of whole weeks so that week 4 is the last co
 
 ### `labels.py`
 
-Reads the sample files, masks and analyzes the 120, 10 at a time, and keeps everything in memory. It refuses to run if a label has `"checked": false`.
+Reads the sample files, masks and analyzes the 120, 10 at a time, and keeps everything in memory. It refuses to compare labels if one has `"checked": false`. The masking part doesn't need this, because `make.py` has checked the planted values word for word.
 
 | Measure | Counted over | Passes when | Target |
 |---|---|---|---|
 | Emails, phone numbers, account and order numbers | Planted values | The value isn't in the masked messages | 100% |
-| Names and addresses | Planted values | The same. For a name, no part of it may be left, except common words | 95% |
+| Names and addresses | Planted values | The same. For a name, no part of it may be left, except common words. For an address, none of the parts between commas | 95% |
 | Intent, outcome, mood | 120 each | Same value | 85% each |
 | Wrongly declined or redirected | Known cases / reported cases | Same flag | 85% found, 85% right |
 | Feedback | Known items / reported items | Same product and type | 85% found, 85% right |
@@ -1125,6 +1128,7 @@ In step 4, the consent rule from `leads.py` isn't needed yet, because no buying 
 | 2 | Does the strict output format accept these shapes, including `Buying \| None` and lists with about 40 fixed values? **Yes**, checked in step 1 | done |
 | 3 | Does the model's content filter refuse conversations with hidden instructions? They would be set aside instead of analyzed, and the target for N4 would fail. Then ask the owner how to treat them. In step 1, the filter already refused two harmless requests as "jailbreak", so this is likely | 3 |
 | 4 | How often does `analyze` report personal data where there is none? | 3 |
-| 5 | Which other categories does Azure Language return for the samples? Adjust the table in section 6 if harmless words are masked | 2 |
+| 5 | Which other categories does Azure Language return for the samples? **None that matter.** It took a few harmless words for companies, which are now in the lists. Checked in step 2 for Ask Microsoft; look again in step 5 | 5 |
 | 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? | 3 |
 | 7 | How many RU does `list_states` need with 1,000 records, every 15 minutes? | 10 |
+| 8 | Azure Language missed the company in 2 of 7 conversations without consent, so the target "company without consent" would fail. Suggestion: if `find_feedback_and_leads` reports a company and there is no consent, also replace it in the messages before they are saved. The model has then seen the name, but it is never stored | 6 |

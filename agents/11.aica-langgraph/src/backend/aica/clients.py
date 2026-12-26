@@ -64,6 +64,15 @@ class Usage:
     language_records: int = 0
 
 
+def add_usage(*usages: Usage) -> Usage:
+    """The sum of several usages."""
+    return Usage(
+        input_tokens=sum(usage.input_tokens for usage in usages),
+        output_tokens=sum(usage.output_tokens for usage in usages),
+        language_records=sum(usage.language_records for usage in usages),
+    )
+
+
 def cost_of(usage: Usage) -> float:
     """The price in US dollars."""
     model_cost = (usage.input_tokens * PRICE_INPUT + usage.output_tokens * PRICE_OUTPUT) / 1_000_000
