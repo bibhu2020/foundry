@@ -116,6 +116,15 @@ def test_consent(capsys):
     assert "1 of 4" in capsys.readouterr().out
 
 
+def test_consent_without_a_company(capsys):
+    unnamed = {"company": "", "consent": False}
+    clean = make_case(KNOWN, {}, buying=unnamed, texts=["Hi, is it back? Yes."])
+    with_score = make_case(KNOWN, {}, buying=unnamed, stored={"buying": {"score": 0}})
+    assert labels.check_consent([clean], [])
+    assert not labels.check_consent([clean, with_score], [])
+    assert "1 of 2" in capsys.readouterr().out
+
+
 def test_claims(monkeypatch, capsys):
     async def ask(model, shape, system, human):
         first, second = [line.split(": ")[1] for line in human.splitlines()]

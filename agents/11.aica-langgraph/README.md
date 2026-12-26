@@ -107,7 +107,7 @@ The report writes all mistakes to `.results/`, which Git ignores. Read them, bec
 
 **The evaluation doesn't pass yet** (26 December 2026):
 
-- **The labels aren't confirmed.** A person must read the 120 samples, correct wrong labels, and set `checked` to `true` in `data/_eval/labels.jsonl`. Until then, the report doesn't measure the targets for intent, outcome, mood, feedback, buying interest and claims.
+- **The label targets haven't been measured yet.** A person has confirmed the 120 samples, but the check for intent, outcome, mood, feedback, buying interest and claims hasn't run with them.
 - **The chat misses two targets.** 88.6% of its answers were right, and the target is 90%. 88.0% of the answers had the right links, and the target is 100%.
 
 ## If something goes wrong
