@@ -156,7 +156,7 @@ function showChange(change, unit = "") {
 }
 
 // These figures always stand together: "didn't need a person" alone would hide customers who gave up
-function makeHealthBox({ figures, changes }) {
+function makeHealthBox({ figures, changes }, before = "the week before") {
   const rows = [
     ["Didn't need a person", "without_person_percent"],
     ["Solved", "solved_percent"],
@@ -180,7 +180,7 @@ function makeHealthBox({ figures, changes }) {
     return cell;
   });
   body.push(element("tr", "", "", [makeHead("row", "Conversations counted"), ...counts]));
-  const caption = element("caption", "", changes ? "At a glance, with the change since the week before" : "At a glance");
+  const caption = element("caption", "", changes ? `At a glance, with the change since ${before}` : "At a glance");
   return element("table", "health", "", [caption, element("tbody", "", "", body)]);
 }
 

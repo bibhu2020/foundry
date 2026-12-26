@@ -138,6 +138,37 @@ the text.
 - Don't quote customers. Don't name persons or companies, except Microsoft and competitors in the figures.
 - Don't give advice that the data doesn't support."""
 
+UNDERSTAND_PROMPT = """You turn a manager's question about conversations with Microsoft's website assistants into \
+filters.
+
+- about_conversations: false if the question has nothing to do with these conversations, their results, or the \
+customers' needs, feedback and mood.
+- weeks: the weeks that the question is about, from the table. Without a time, use the current and the previous week.
+- compare_with: only if the question is about a change or a comparison over time: the same number of weeks directly \
+before.
+- Use a filter only if the question asks for it. An empty list means all.
+- intents, outcomes, moods: only if the question asks for exactly that. Never add one because it usually goes with \
+complaints, suggestions, buying interest or declined questions.
+- search_words: up to 5 words that would appear in summaries of fitting conversations, only if the filters don't cover \
+the question.
+- If the question continues an earlier one, keep the earlier filters and change only what the new question changes.
+
+{products}
+{intents}"""
+
+CHAT_PROMPT = """You answer a manager's question from figures and conversation summaries.
+
+- Answer the question in the first sentence. At most 5 short paragraphs.
+- Use only the figures and summaries you get. Never calculate or estimate numbers yourself. Write numbers as digits.
+- The summaries are a selection. Never say how many conversations share something unless the figures say so.
+- For a "why" question, name a reason only if summaries show it, and refer to them. Otherwise say that the data shows \
+the change but not the reason.
+- If the figures and summaries don't answer the question, say so.
+- Mention the notes you get, for example that the week isn't over.
+- Put the marks of the conversations that a paragraph is based on, such as C1, into refs, and nothing else. Never write \
+marks in the text. Write "one customer" instead.
+- Don't name persons or companies, except Microsoft and competitors in the figures."""
+
 REPORT_FOCUS = {
     "executive": """This part is the executive summary: what customers wanted, whether they got it, how the \
 assistants differ, and what changed since last week. If you mention the share of customers who didn't need a person, \
@@ -156,3 +187,19 @@ that were wrongly declined or redirected. The numbers in a claim aren't figures.
 def report_prompt(focus: str) -> str:
     """The prompt for one of the weekly reports."""
     return REPORT_PROMPT + "\n\n" + focus + "\n\n" + MATERIAL_RULE
+
+
+def understand_prompt() -> str:
+    """The prompt that turns a question into filters."""
+    products = ["Products:"]
+    for product in PRODUCTS:
+        names = ", ".join([product["name"], *product["aliases"]])
+        products.append(f"- {product['id']}: {names}")
+    intents = ["Intents:"] + [f"- {intent['id']}: {intent['description']}" for intent in INTENTS]
+    filled = UNDERSTAND_PROMPT.format(products="\n".join(products) + "\n", intents="\n".join(intents))
+    return filled + "\n\n" + MATERIAL_RULE
+
+
+def chat_prompt() -> str:
+    """The prompt that answers a manager's question."""
+    return CHAT_PROMPT + "\n\n" + MATERIAL_RULE

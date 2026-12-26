@@ -803,21 +803,31 @@ START → understand → (not about the conversations → END) → find → (not
 ```
 
 ```python
-async def understand(state):    ask(chat, Filters, UNDERSTAND_PROMPT, table of the last 13 weeks with dates and today + history + question)
+async def understand(state):    ask(chat, Filters, UNDERSTAND_PROMPT, table of weeks with dates and today + history + question)
+                                the table has the last 13 weeks and older ones that have a report
                                 unknown weeks are dropped; no weeks left → the current and the previous week
 
 async def find(state):
     records = counted records of weeks + compare_with that match all filters
+    old weeks = those that began more than KEEP_DAYS ago: some or all of their conversations have expired, so none are used
     if weeks == [current week] and compare_with == [previous week]:
         keep only previous records that ended before the same weekday and time; add the note WEEK_NOT_OVER
-    figures = compute(weeks), compute(compare_with), compare(...), and the number of records that contain any search word
+    figures = compute(weeks), and with compare_with also compute(compare_with) and compare(...); no comparison if an old week is involved
+              matching: how many records match, in all and by week; how many of them contain any search word
     chosen = at most CHAT_MAX_CONVERSATIONS: most search words first, then newest; refs C1, C2, ...
-    weeks without records older than KEEP_DAYS: use the saved report's figures if the only filter is the bot; add the note OLD_WEEK
+    old weeks: use the saved report's figures if the only filter is the bot; add the note OLD_WEEK
 
-async def write(state):         write_checked(chat, CHAT_PROMPT, question + figures + notes + summaries, check)
-                                check = problems(...) + "Refer to at least one conversation." if there are chosen ones and no refs at all
+async def write(state):         write_checked(chat, CHAT_PROMPT, history + question + filters + notes + figures + summaries, check)
+                                refs that aren't marks, such as "figures", are ignored; check = problems(...)
+                                no refs at all → the last paragraph gets all chosen conversations, because the figures count them
                                 None → the figures as a table and the links, with the text CHECK_FAILED
 ```
+
+**Products:** a record has no product of its own. It matches a product if its feedback, its buying interest or a missing topic is about it. With a feedback type, the same feedback item must have both the type and the product.
+
+**The material** names weeks as `2026-W51 (last week, complete)` or `2026-W52 (this week, not over)` and contains no dates, because their numbers aren't figures. Texts that code writes, such as `NOTHING_FOUND`, use dates. Each chosen conversation has one line as in the reports, with its week, its mood and everything that was found in it. The changes come with the same ready-made lines as in the executive summary. `names` also has the short forms `W51` and `week 51`.
+
+**The answer** holds `paragraphs` (text and keys), `figures` (`weeks`, `compare_with` and `filters` in words, `matching`, `with_search_words`, `period` and `changes` as in a report, `old_weeks`), `notes` and `conversations` (the keys of all chosen ones, because the answer is based on them).
 
 **Search words don't filter.** They only sort, and add one figure. A summary may use another word than the manager, and a strict filter would then answer "nothing found".
 
@@ -955,6 +965,7 @@ You turn a manager's question about conversations with Microsoft's website assis
 - weeks: the weeks that the question is about, from the table. Without a time, use the current and the previous week.
 - compare_with: only if the question is about a change or a comparison over time: the same number of weeks directly before.
 - Use a filter only if the question asks for it. An empty list means all.
+- intents, outcomes, moods: only if the question asks for exactly that. Never add one because it usually goes with complaints, suggestions, buying interest or declined questions.
 - search_words: up to 5 words that would appear in summaries of fitting conversations, only if the filters don't cover the question.
 - If the question continues an earlier one, keep the earlier filters and change only what the new question changes.
 
@@ -973,7 +984,7 @@ You answer a manager's question from figures and conversation summaries.
 - For a "why" question, name a reason only if summaries show it, and refer to them. Otherwise say that the data shows the change but not the reason.
 - If the figures and summaries don't answer the question, say so.
 - Mention the notes you get, for example that the week isn't over.
-- Put the marks of the conversations that a paragraph is based on into refs.
+- Put the marks of the conversations that a paragraph is based on, such as C1, into refs, and nothing else. Never write marks in the text. Write "one customer" instead.
 - Don't name persons or companies, except Microsoft and competitors in the figures.
 ```
 
@@ -992,7 +1003,7 @@ You answer a manager's question from figures and conversation summaries.
 | `GET /api/reviews` | | Records with status `review`, oldest first | |
 | `POST /api/reviews/{key}` | `etag`, `labels` | 204 | 404, 409 `CHANGED`, 422 |
 | `GET /api/leads` | | `[{key, company, score, signals, product, competitors, ended_at}]`, highest score first | |
-| `POST /api/chat` | `question` (1 to 2,000 characters), `history` (at most 3) | `answer_id`, `paragraphs`, `figures`, `notes`, `conversations` | 503 |
+| `POST /api/chat` | `question` (1 to 2,000 characters), `history` (at most 3) | `answer_id`, `paragraphs`, `figures`, `notes`, `conversations`, `products` | 422, 503 |
 | `POST /api/ratings` | `kind`, `target`, `stars` 1–5; for an answer also `question`, `answer`, `conversation_keys` | 204 | 404, 422, 503 |
 
 - `{week}` must match `\d{4}-W\d{2}`, and `{key}` must match `[a-z-]+_[A-Za-z0-9-]+`.
@@ -1125,7 +1136,7 @@ Reads the sample files, masks and analyzes the 120, 10 at a time, and keeps ever
 |---|---|
 | `collecting.py` | Writes conversations with `bot = "test-bot"` to `aica-source`, runs `collect.run(scope="test", bots=["test-bot"])` with masking and analysis replaced by fixed results, and checks: new, open, continued, repeated, empty, too long, unreadable, deleted, removed, withdrawn consent, mass deletion, cost limit, uncertain and failed. Compares the source before and after. Cleans up in `finally`. This file is the only one in the project, besides `load.py`, that writes to the source |
 | `weekly.py` | Builds the four reports from the known labels, in memory. Figures: compared with a second calculation in this file, written with plain loops and without `figures.py`. Texts: the judge marks each sentence as supported or not by figures and summaries, target 95%. Quotes: `has_quote` on every report, 100% |
-| `chat.py` | At least 30 questions over the known labels as records, one at a time. Expected figures are compared in code; for texts, the judge compares with the expected facts. Links must match the question's filters. 95% under 15 seconds |
+| `chat.py` | At least 30 questions over the known labels as records, one at a time. Expected figures are compared in code; for texts, the judge compares with the expected facts. Rejected drafts are saved with their problems. Question ids as arguments ask only those. Links must match the question's filters. 95% under 15 seconds |
 | `ratings.py` | Not part of the report. Lists ratings of 1 or 2 stars |
 
 `chat_questions.jsonl`: `id`, `question`, `history`, `expected_numbers`, `expected_facts`, `filters`, `answerable`. Weeks are written as `W1` to `W4` and replaced at run time. `test_samples.py` counts the expected numbers again from the labels, so it fails if a label is corrected and the question isn't.

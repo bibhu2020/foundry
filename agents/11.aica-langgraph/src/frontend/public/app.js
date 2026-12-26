@@ -159,7 +159,7 @@ function showProblems(problems) {
 
 // --- pages ---
 
-const VIEWS = { reports: showReport, conversation: showConversation, reviews: showReviews };
+const VIEWS = { reports: showReport, conversation: showConversation, reviews: showReviews, chat: showChat };
 
 // The address after # chooses the page, for example #reports/2026-W51/ai_risks
 async function showView(note = "") {

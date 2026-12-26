@@ -251,6 +251,45 @@ th[scope="row"] {
   background: var(--bar);
 }
 
+/* Chat */
+.answer {
+  max-width: none;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.answer > p {
+  max-width: 44rem;
+}
+
+.answer:focus {
+  outline: none;
+}
+
+.answer summary {
+  cursor: pointer;
+}
+
+.question-form {
+  max-width: 44rem;
+}
+
+.question-form label {
+  font-weight: 600;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  color: inherit;
+  background: var(--page);
+  font: inherit;
+}
+
 /* Conversations */
 .columns {
   display: grid;

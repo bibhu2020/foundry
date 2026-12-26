@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from aica.catalog import INTENT_IDS, PAGES, PRODUCT_IDS
+from evals.chat import matches
 from samples import make
 from samples.load import shift, weeks_to_shift
 
@@ -144,33 +145,6 @@ def test_shift_moves_every_message():
 
 LABELS = make.read_lines(make.LABELS_FILE)
 QUESTIONS = make.read_lines(make.DATA_DIR / "_eval" / "chat_questions.jsonl")
-
-
-def matches(label, filters):
-    """Whether a labeled conversation fits the filters of a chat question."""
-    products = [item["product"] for item in label["feedback"] + label["missing_topics"]]
-    if label["buying"]:
-        products.append(label["product"])
-    values = {
-        "bots": [label["bot"]],
-        "intents": [label["intent"]],
-        "outcomes": [label["outcome"]],
-        "moods": [label["mood"]],
-        "products": products,
-        "feedback_types": [item["type"] for item in label["feedback"]],
-    }
-    for name, found in values.items():
-        wanted = filters.get(name)
-        if wanted and not set(wanted) & set(found):
-            return False
-    flags = {
-        "wrongly_declined": label["wrongly_declined"],
-        "wrongly_redirected": label["wrongly_redirected"],
-        "buying_interest": bool(label["buying"]),
-        "unsupported_claims": bool(label["wrong_claims"]),
-        "high_frustration": label["frustration"] == "high",
-    }
-    return all(flags[name] for name in filters.get("only", []))
 
 
 def count_matching(filters, weeks):
