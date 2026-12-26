@@ -289,7 +289,7 @@ The model only finds the signals. Code turns them into a score from 0 to 100, so
 | Yes | Signals, score, company name. Appears in the list of leads |
 | No, or not stated | Signals only, without score or company. Counted in the reports |
 
-The company name is stored in one field only. In the summary, code replaces it with `[COMPANY]`. Reports, the chat and ratings are built from summaries, so they never contain it, and withdrawn consent has to clear only one place besides the transcript.
+The company name is stored in one field only. In the summary and the other texts about the conversation, code replaces it with `[COMPANY]`. Reports, the chat and ratings are built from summaries, so they never contain it, and withdrawn consent has to clear only one place besides the transcript.
 
 A lead contains no contact details, because they are masked. Sales finds the customer through the conversation ID in the bot's own system.
 
@@ -363,7 +363,7 @@ flowchart TD
   C -->|no, second time| T([Show figures and<br/>links without text])
 ```
 
-- **`understand`** turns the question into filters: bot, weeks, intent, outcome, product, mood, feedback type and search words. For example, "Why did AKS complaints rise this week?" becomes product AKS, type complaint, this week compared with the same days of last week. Earlier questions help with follow-ups such as "And in Store Assistant?".
+- **`understand`** turns the question into filters: bot, weeks, intent, outcome, product, mood, feedback type and search words. Search words only sort the conversations and add one figure. They don't filter, because a summary may use another word than the manager. For example, "Why did AKS complaints rise this week?" becomes product AKS, type complaint, this week compared with the same days of last week. Earlier questions help with follow-ups such as "And in Store Assistant?".
 - **`find`** loads the matching results, counts them and picks up to 15 conversations for the text. It uses only results that count in reports. For weeks older than 90 days it uses the figures in the saved reports, and says that single conversations are no longer available.
 - **`write`** sees the figures and the summaries of those conversations, and must mark each statement with conversation IDs. If they don't explain a "why", it says that the data shows the change but not the reason.
 - **Unfinished weeks:** on a Wednesday, Monday to Wednesday is compared with Monday to Wednesday of the week before. The answer says that the week isn't over.
@@ -405,7 +405,7 @@ All containers are in the existing database `bpmdb`.
 |---|---|---|---|
 | `aica-source` | `/bot` | Sample conversations in the bots' own formats. Stands in for the bots | By the sample loader |
 | `aica-conversations` | `/conversation_key` | Two items per conversation: the **record** (status, labels, hash) and the **transcript** (masked messages) | 90 days after the conversation ended |
-| `aica-runs` | `/kind` | Lock, a checkpoint per bot, pause, and a log of each run with counts and cost | Log after 90 days, the rest never |
+| `aica-runs` | `/scope` | Lock, a checkpoint per bot, pause, and a log of each run with counts and cost | Log after 90 days, the rest never |
 | `aica-reports` | `/year` | One item per week with all four reports | 1 year after the week ended |
 | `aica-ratings` | `/user_id` | Stars with a copy of what was rated | 90 days after rating |
 
@@ -516,7 +516,7 @@ They use no Azure services and run on every change. They cover:
 ```text
 11.aica-langgraph/
   README.md               how to set up, run and evaluate it
-  _docs/                  PLAN.md, DESIGN.md
+  _docs/                  the documents
   data/
     source/               sample conversations, one file per bot
     pages/                made-up product pages that the bots cite
@@ -526,6 +526,7 @@ They use no Azure services and run on every change. They cover:
     backend/
       aica/
         config.py         settings, limits and prices
+        catalog.py        reads the lists and pages in data/
         models.py         data shapes shared by several files
         clients.py        model, Azure Language and Cosmos DB clients
         source.py         reads the source, one function per bot format
@@ -535,12 +536,13 @@ They use no Azure services and run on every change. They cover:
         analysis.py       analysis workflow
         leads.py          lead score and consent rule
         figures.py        all counting, for reports and chat
+        checks.py         number, quote and reference checks for written texts
         reports.py        weekly reports
         chat.py           chat workflow
         prompts.py        all prompts
         api.py            FastAPI endpoints
       samples/            make.py writes the sample files, load.py loads them
-      evals/              collecting.py, labels.py, chat.py, report.py, ratings.py
+      evals/              collecting.py, labels.py, weekly.py, chat.py, report.py, ratings.py
       tests/
     frontend/
       server.js           Express
