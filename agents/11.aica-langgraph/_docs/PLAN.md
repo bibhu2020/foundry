@@ -57,6 +57,16 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 | Some | The customer complains once, or has to repeat the question |
 | None | Neither of these |
 
+**Mood at the end of the conversation**
+
+| Mood | When |
+|---|---|
+| Positive | The customer thanks the bot, or says that the answer helped. A plain "ok" or "got it" isn't enough |
+| Negative | The customer complains or is annoyed |
+| Neutral | Neither of these |
+
+**Product feedback:** the customer suggests an improvement, complains about a Microsoft product, or reports that it doesn't work as it should, even if they only ask for help. A question about how to do something, a price or a limit isn't feedback. Neither is a complaint about the bot itself.
+
 **Severity of feedback**
 
 | Severity | When |

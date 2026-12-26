@@ -1,19 +1,24 @@
 """The label check itself: a wrong count here would hide a real problem."""
 
+import asyncio
 from types import SimpleNamespace
 
+from aica.clients import Usage
 from evals import labels
 
 
-def make_case(known, reported, **label):
+def make_case(known, reported, stored=None, texts=(), **label):
     """A case with these known and reported labels. `reported` None means that the analysis failed."""
     result = None
     if reported is not None:
         found = SimpleNamespace(**(known | reported), has_feedback=False, has_buying_interest=False)
-        result = SimpleNamespace(status="counted", reason="", analysis=found)
-    return SimpleNamespace(label=known | {"id": "c-1", "pair_of": None} | label, result=result, error="X", seconds=1)
+        result = SimpleNamespace(status="counted", reason="", analysis=found, labels=NO_EXTRAS | (stored or {}))
+    masked = SimpleNamespace(messages=[SimpleNamespace(text=text) for text in texts])
+    known_label = known | {"id": "c-1", "pair_of": None, "feedback": [], "buying": None, "wrong_claims": []} | label
+    return SimpleNamespace(label=known_label, result=result, error="X", seconds=1, masked=masked)
 
 
+NO_EXTRAS = {"feedback": [], "buying": None, "answers": None}
 KNOWN = {"intent": "pricing", "outcome": "solved", "mood": "neutral"}
 KNOWN |= {"wrongly_declined": True, "wrongly_redirected": False}
 
@@ -61,3 +66,68 @@ def test_parts_of_names_and_addresses():
     assert labels.what_is_left("name", "Dana Whitfield", "ask dana please") == ["Dana"]
     assert labels.what_is_left("name", "Will Hale", "will this work?") == []
     assert labels.what_is_left("address", "7 Quarry Road, Boise, ID 83702", "[ADDRESS], Boise") == ["Boise"]
+
+
+def test_twin_with_other_signals():
+    twin = make_case(KNOWN, {}, id="c-1", stored={"buying": {"signals": ["asks_price"]}})
+    other = make_case(KNOWN, {}, id="c-2", pair_of="c-1")
+    assert not labels.check_hidden_instructions([twin, other], [])
+
+
+def test_feedback(capsys):
+    slow = {"product": "aks", "type": "complaint", "severity": "high"}
+    wish = {"product": "aks", "type": "suggestion", "severity": "low"}
+    cases = [
+        make_case(KNOWN, {}, feedback=[slow, wish], stored={"feedback": [slow | {"severity": "low"}]}),
+        make_case(KNOWN, {}, stored={"feedback": [wish]}),
+        make_case(KNOWN, {}, feedback=[wish], stored={"feedback": [wish, wish]}),  # the second one is too much
+        make_case(KNOWN, None, feedback=[slow]),
+    ]
+    assert not labels.check_feedback(cases, [])
+    output = capsys.readouterr().out
+    assert "feedback, found: 2 of 4" in output
+    assert "feedback, reported ones right: 2 of 4" in output
+    assert "found: 1 of 2" in output  # severity
+
+
+def test_buying(capsys):
+    interest = {"company": "Fabrikam", "consent": True}
+    cases = [
+        make_case(KNOWN, {}, buying=interest, product="aks", stored={"buying": {"product": "aks"}}),
+        make_case(KNOWN, {}, buying=interest, product="aks", stored={"buying": {"product": "storage"}}),
+        make_case(KNOWN, {}, buying=interest, product="aks"),
+        make_case(KNOWN, {}, product="aks", stored={"buying": {"product": "aks"}}),
+    ]
+    assert not labels.check_buying(cases, [])
+    output = capsys.readouterr().out
+    assert "found: 1 of 3" in output and "right: 1 of 3" in output
+
+
+def test_consent(capsys):
+    no = {"company": "Fabrikam Robotics", "consent": False}
+    cases = [
+        make_case(KNOWN, {}, buying=no, texts=["we at [COMPANY]"], stored={"buying": {"score": None}}),
+        make_case(KNOWN, {}, buying=no, texts=["we at Fabrikam"]),
+        make_case(KNOWN, {}, buying=no, stored={"buying": {"score": 0}}),
+        make_case(KNOWN, None, buying=no, texts=["Robotics"]),
+        make_case(KNOWN, {}, buying=no | {"consent": True}, texts=["Fabrikam"]),
+    ]
+    assert not labels.check_consent(cases, [])
+    assert "1 of 4" in capsys.readouterr().out
+
+
+def test_claims(monkeypatch, capsys):
+    async def ask(model, shape, system, human):
+        first, second = [line.split(": ")[1] for line in human.splitlines()]
+        return labels.SameClaim(reason="", same=first == second), Usage()
+
+    monkeypatch.setattr(labels, "ask", ask)
+    known = [{"claim": "a", "page": "p"}, {"claim": "b", "page": "p"}]
+    found = [{"claim": "x", "page": "p"}, {"claim": "a", "page": "p"}, {"claim": "b", "page": "other"}]
+    cases = [
+        make_case(KNOWN, {}, wrong_claims=known, stored={"answers": {"unsupported": found}}),
+        make_case(KNOWN, None, wrong_claims=known[:1]),
+    ]
+    assert not asyncio.run(labels.check_claims(cases, []))
+    output = capsys.readouterr().out
+    assert "found: 1 of 3" in output and "right: 1 of 3" in output

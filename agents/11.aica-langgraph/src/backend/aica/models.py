@@ -52,6 +52,7 @@ Outcome = Literal["solved", "partly_solved", "not_solved", "handed_to_person", "
 Mood = Literal["positive", "neutral", "negative"]
 Level = Literal["none", "some", "high"]
 Severity = Literal["high", "medium", "low"]
+FeedbackType = Literal["complaint", "suggestion"]
 Signal = Literal["asks_price", "compares_competitor", "names_quantity", "names_date", "asks_sales_contact"]
 Intent = Literal[*INTENT_IDS]
 Product = Literal[*PRODUCT_IDS]
@@ -107,7 +108,7 @@ class Feedback(BaseModel):
 
     text: str
     product: Product
-    type: Literal["complaint", "suggestion"]
+    type: FeedbackType
     severity: Severity
     messages: list[int]
     confidence: float
