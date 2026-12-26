@@ -1,0 +1,346 @@
+/* Quiet colours: violet for what one can press, amber for what needs a look. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #15131c);
+  --side: light-dark(#f0eef6, #211d2c);
+  --ink: light-dark(#211b30, #e9e6f1);
+  --muted: light-dark(#5f5873, #aaa3bd);
+  --line: light-dark(#d3cde2, #3e3753);
+  --main: light-dark(#4a3478, #c0aaf2);
+  --bar: light-dark(#8d78bd, #7a62b3);
+  --warn: light-dark(#fdf0d2, #3a2e12);
+  --warn-ink: light-dark(#5e3e00, #f2cd7c);
+  --bad: light-dark(#a3211b, #ff9d94);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--page);
+  font: 1rem/1.55 "Segoe UI", system-ui, sans-serif;
+}
+
+button,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--main);
+  outline-offset: 2px;
+}
+
+a {
+  color: var(--main);
+}
+
+h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.6rem;
+  line-height: 1.25;
+}
+
+h3 {
+  margin: 0 0 0.5rem;
+  font-size: 1.1rem;
+}
+
+code {
+  overflow-wrap: anywhere;
+  font: 0.9em ui-monospace, Consolas, monospace;
+}
+
+.muted,
+.change {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.failure {
+  color: var(--bad);
+}
+
+.notice {
+  padding: 0.6rem 0.9rem;
+  border-radius: 6px;
+  color: var(--warn-ink);
+  background: var(--warn);
+}
+
+/* Header and attention */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 2rem;
+  padding: 0.6rem max(1.25rem, calc(50% - 34rem));
+  background: var(--side);
+}
+
+h1 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+nav a {
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+nav a[aria-current] {
+  background: var(--page);
+  font-weight: 600;
+}
+
+#attention {
+  padding: 0 max(1.25rem, calc(50% - 34rem));
+  color: var(--warn-ink);
+  background: var(--warn);
+}
+
+#attention > * {
+  margin: 0;
+  padding: 0.5rem 0;
+}
+
+#attention summary {
+  cursor: pointer;
+}
+
+main {
+  max-width: 70.5rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.25rem 4rem;
+}
+
+main:focus {
+  outline: none; /* it only takes the focus so that screen readers start here */
+}
+
+/* Buttons and choices */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0 0 1rem;
+}
+
+.action button,
+select {
+  padding: 0.35rem 0.8rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+  background: var(--page);
+}
+
+.action button {
+  border-color: var(--main);
+  color: var(--main);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.action button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.action .failure:not(:empty) {
+  margin-left: 0.6rem;
+}
+
+/* Reports */
+.text {
+  max-width: 44rem;
+  margin: 1.5rem 0;
+}
+
+table {
+  width: 100%;
+  margin: 2rem 0;
+  border-collapse: collapse;
+}
+
+caption {
+  padding-bottom: 0.4rem;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.35rem 0.75rem 0.35rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+th {
+  font-weight: 400;
+}
+
+th[scope="col"] {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+th[scope="row"] {
+  width: 14rem;
+}
+
+.bars {
+  table-layout: fixed; /* columns of the same width, so that bars can be compared across them */
+}
+
+.bars tr:first-child td {
+  width: 14rem; /* the first row decides the widths */
+}
+
+.health strong {
+  font-size: 1.35rem;
+}
+
+.bar {
+  display: inline-block;
+  height: 0.8rem;
+  border-radius: 2px;
+  background: var(--bar);
+}
+
+/* Conversations */
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.messages ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.messages li {
+  margin: 0 0 0.75rem;
+  padding: 0.6rem 0.9rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.messages li.bot {
+  margin-left: 2rem;
+  border-color: var(--side);
+  background: var(--side);
+}
+
+.messages li.marked {
+  outline: 3px solid var(--main);
+}
+
+.messages p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.who {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.said {
+  white-space: pre-wrap;
+}
+
+.labels {
+  position: sticky;
+  top: 1rem;
+}
+
+.label-list,
+.review-list {
+  margin: 0 0 1.25rem;
+  padding: 0;
+  list-style: none;
+}
+
+.label-list .label {
+  display: block;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: left;
+}
+
+button.label {
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+button.label .change {
+  display: inline-block; /* so that it isn't underlined */
+}
+
+button.label[aria-pressed="true"] {
+  background: var(--side);
+  font-weight: 600;
+}
+
+.review-list li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.review-list p {
+  margin: 0;
+}
+
+.choice {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr) 5rem;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.choice .label {
+  border: 0;
+  background: none;
+  font-size: 0.875rem;
+  text-align: left;
+}
+
+@media (max-width: 760px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+
+  .labels {
+    position: static;
+  }
+
+  th[scope="row"] {
+    width: auto;
+  }
+}

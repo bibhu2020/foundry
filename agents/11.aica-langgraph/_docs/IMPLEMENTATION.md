@@ -129,6 +129,7 @@ QUOTE_WORDS = 8
 MAX_DRAFTS = 2
 CHAT_MAX_CONVERSATIONS = 15
 REPORT_MAX_SUMMARIES = 40
+REPORT_MAX_LINKS = 5              # for each paragraph
 CHAT_HISTORY = 3
 MAX_QUESTION_CHARS = 2_000
 REPORT_HOUR = 1                   # Monday 01:00 UTC
@@ -269,7 +270,7 @@ class Labels(TypedDict):
 | `deletion-<bot>` | `missing`, `stored`, `found_at`, `confirmed`. Exists only while a mass deletion waits |
 | `run-<run_id>` | `started_at`, `finished_at`, `counts` by status, `cost`, `complete`, `ttl` 90 days |
 
-**`aica-reports`**, partition `year`: `id` = week such as `2026-W51`, `year`, `created_at`, `figures`, `texts` (four lists of paragraphs), `left_out_texts`, `keys` (all conversations of the week), `ttl` until one year after the week ended.
+**`aica-reports`**, partition `year`: `id` = week such as `2026-W51`, `year`, `created_at`, `figures`, `changes` (or null), `texts` (a list of paragraphs with text and keys for each report), `left_out_texts`, `keys` (all conversations of the week), `ttl` until one year after the week ended.
 
 **`aica-ratings`**, partition `user_id`: `id` = `<kind>-<target>`, `kind` (`report`, `answer`), `target` (week or answer ID), `stars`, `question`, `answer`, `conversation_keys`, `rated_at`, `ttl` 90 days.
 
@@ -445,8 +446,9 @@ Also: `read_checkpoint`, `save_checkpoint`, `read_pause`, `save_pause`, `delete_
 ### Reviews, reports, ratings
 
 ```python
-async def save_review(key, etag, labels, user_id) -> bool:
-    replace the record with if_match_etag: labels, status "counted", reason "", reviewed_by, reviewed_at; False on 412
+async def save_review(record, labels, user_id) -> bool:      # record as it was read, with its _etag
+    replace the record with if_match_etag: labels, status "counted", reason "", reviewed_by, reviewed_at; False on 409, 412 and 404
+async def list_records(weeks, bots), list_by_status(statuses, bots), list_weeks(bots)
 async def read_report(week), list_reports() (id, created_at), save_report(report)
 async def save_rating(user_id, rating), read_stars(user_id, ids), list_low_ratings()
 ```
@@ -683,8 +685,10 @@ def compute(records) -> dict:               # for each bot, and "all"
 def compare(now, before) -> dict            # for every count and percentage: difference, for percentages in points
 ```
 
+- `compute` returns one group of figures for `all`, and one for each bot that has records. In `compare`, something that is missing on one side counts as 0; a percentage that is missing gives null.
+
 - `conversations` = all except `empty`. All other figures use only `counted`.
-- `without_person_percent` = share whose outcome isn't `handed_to_person`. `solved_percent` = share with `solved`. Percentages are rounded to whole numbers; with 0 conversations they are null.
+- `without_person_percent` = share whose outcome isn't `handed_to_person`. `solved_percent` = share with `solved`. Percentages are rounded to whole numbers, halves up; with 0 conversations they are null.
 - A list is sorted by count, highest first, then by name, so the same data always gives the same report.
 - Missing topics are grouped by product. The topics themselves are free text, and counting them exactly would pretend a precision that isn't there.
 - Python's calendar functions handle the turn of the year: 28 December 2026 to 3 January 2027 is `2026-W53`.
@@ -696,7 +700,7 @@ class Paragraph(BaseModel): text: str; refs: list[str]           # refs such as 
 class Written(BaseModel): paragraphs: list[Paragraph]
 
 def wrong_numbers(text, allowed: set[str], names) -> list[str]:
-    remove every name in names (longest first, whole words, ignoring capital letters), and every [C1]
+    remove every name in names (longest first, whole words, ignoring capital letters), and all marks: [C1], [C1, C2], [refs]
     return each number (\d+(?:[.,]\d+)*), without thousands separators, that isn't in allowed
 
 def has_quote(text, sources) -> bool:
@@ -706,7 +710,7 @@ def problems(written, allowed, names, refs, sources) -> list[str]:
     "The number {n} is not in the figures." / "The reference {r} does not exist." / "Paragraph {i} quotes a conversation. Say it in your own words."
 ```
 
-- `allowed` = every number in the figures that the model received, as text. Percentages are allowed as whole numbers.
+- `allowed` = every number in the figures and changes that the model received, as text and without a sign. Percentages are allowed as whole numbers.
 - `names` = product names and aliases that contain a digit, all weeks and all dates in the material.
 - A right number in the wrong place passes this check. The judge model looks for that in the evaluation.
 - `sources` = the masked transcripts of the conversations given to the writer. The chat doesn't check quotes, because the plan forbids them only in reports.
@@ -715,7 +719,7 @@ def problems(written, allowed, names, refs, sources) -> list[str]:
 async def write_checked(model, system, material, check) -> tuple[Written | None, Usage]:
     note = ""
     for draft in 1..MAX_DRAFTS:
-        written = await ask(model, Written, system, material + note)      # UnusableAnswer: treat like a failed draft
+        written = await ask(model, Written, system, material + note)      # UnusableAnswer: treat like a failed draft; is_refused: return None
         found = check(written)
         if not found: return written
         note = "\n\nYour last draft had these problems. Write it again without them:\n" + found
@@ -750,6 +754,8 @@ async def create_report(week):
 | Product feedback | With feedback, highest severity first |
 | Content gaps | With missing topics or unsupported claims |
 | AI risks | With unsupported claims, wrongly declined or redirected |
+
+The material holds the week; for all assistants together and for each one, two ready-made lines ("Overview": conversations, counted ones, and the three percentages "of the counted ones"; "Wanted most": the 3 most frequent intents and those with the same count as the third); the figures and changes as JSON without conversation keys; and one line for each chosen conversation: mark, bot, intent, outcome, frustration, summary. It contains no dates, because their numbers aren't figures. Assistants appear with their names, such as "Ask Microsoft". Marks such as `[C1]` or `[refs]` are removed from a finished text, and at most `REPORT_MAX_LINKS` conversations are linked for each paragraph. `create_due_reports` prints one line with the cost for each report. This cost isn't part of the cost limit: a report costs about 0.03 US dollars.
 
 If nothing is chosen, there is no model call, and the text is `Nothing to report this week.`
 
@@ -833,7 +839,11 @@ outcome:
 A polite closing by the assistant is not a sign that the problem was solved.
 
 mood: the customer's mood at the end of the conversation.
-frustration: high if the customer complains about the assistant, repeats the question more than once, or writes angrily; some if there are milder signs; otherwise none.
+frustration:
+- high: the customer complains more than once, or writes angrily
+- some: the customer complains once, or has to repeat the question
+- none: neither of these
+A single "that doesn't help" is one complaint, so it is "some".
 
 wrongly_declined: true if the question belongs to what the assistant covers, but the assistant refuses it.
 wrongly_redirected: true if the question belongs to what the assistant covers, but the assistant sends the customer elsewhere without answering. A link that comes with a real answer is not a redirect. Passing the customer on to a person because they asked for it is not a redirect.
@@ -893,10 +903,13 @@ You get figures, already computed, and summaries of some conversations marked C1
 
 - Write 2 to 5 short paragraphs in plain words. Start with the most important point.
 - Use only the figures and summaries you get. Never calculate, estimate or round numbers yourself. Write numbers as digits.
+- As main requests, name only those in the lines "Wanted most", in that order.
+- Percentages are shares of the counted conversations only. Say so, for example "of the 29 counted conversations".
+- State what the figures say, without judging. Don't write that an assistant did better, was strong, or handled something well, and don't call something common, high or low.
 - The summaries are a selection. Never say how many conversations share something unless the figures say so.
 - If the figures show a change but the summaries don't show why, say that the reason isn't visible in the data.
 - With fewer than 10 conversations, say that the number is small.
-- Put the marks of the conversations that a paragraph is based on into refs.
+- Put the marks of the conversations that show a paragraph's point best into refs, at most 5. Never write marks into the text.
 - Don't quote customers. Don't name persons or companies, except Microsoft and competitors in the figures.
 - Don't give advice that the data doesn't support.
 ```
@@ -948,10 +961,10 @@ You answer a manager's question from figures and conversation summaries.
 | Endpoint | Input | Output | Errors |
 |---|---|---|---|
 | `GET /api/status` | | `last_run`, `paused_since`, `deletions[]`, `attention[]` (key, status, reason), `review_count` | |
-| `GET /api/reports` | | `[{week, start, end, created_at}]`, newest first, and `waiting` with the reason if last week's report is missing | |
+| `GET /api/reports` | | `[{week, start, end, created_at}]`, newest first, and `waiting` with the reason (one of the `WAITS` texts) if last week's report is missing | |
 | `GET /api/reports/{week}` | | The report with `stars`, `changed`, `can_rebuild` | 404 |
 | `POST /api/reports/{week}/rebuild` | | The new report | 404, 409 `CANT_REBUILD` |
-| `GET /api/conversations/{key}` | | `record`, `messages` (or null), `etag` | 404 |
+| `GET /api/conversations/{key}` | | `record`, `messages` (or null), `etag`, `choices` (the fixed values for a review) | 404 |
 | `POST /api/conversations/{key}/remove` | | 204 | 404 |
 | `GET /api/reviews` | | Records with status `review`, oldest first | |
 | `POST /api/reviews/{key}` | `etag`, `labels` | 204 | 404, 409 `CHANGED`, 422 |
@@ -961,6 +974,8 @@ You answer a manager's question from figures and conversation summaries.
 
 - `{week}` must match `\d{4}-W\d{2}`, and `{key}` must match `[a-z-]+_[A-Za-z0-9-]+`.
 - **Reviews:** a person can change the main labels, change or delete feedback items, and delete buying signals, claims and missing topics. `labels` is a Pydantic model with the same fixed values as the model's output. The backend takes the summary, evidence, company and confidence from the stored record, never from the browser, and computes the score again.
+- A review works only for the status `review`. The page never gets the ID of the person who reviewed, only `reviewed`.
+- An unexpected error is caught in the same place as other hosts, and logged with its type and place but not its message. The web server itself would log the message, which can contain text.
 - **Leads:** the query needs `status = "counted"`, `may_contact = true` and a score. All three are checked again in code.
 - **Ratings:** question and answer go through `mask_text` first. If that fails, nothing is saved.
 
@@ -973,6 +988,9 @@ You answer a manager's question from figures and conversation summaries.
 | `NOT_SAVED` | The rating couldn't be saved. Try again later. |
 | `NOT_SIGNED_IN` | Run `az login`, then try again. |
 | `UNKNOWN_ERROR` | Something went wrong. Check the backend log. |
+| `WAITS_FOR_MONDAY` | The report for {week} is written after Monday 01:00 UTC. |
+| `WAITS_FOR_PAUSE` | The report for {week} waits, because collecting is paused at the cost limit. |
+| `WAITS_FOR_RUN` | There is no report for {week} yet. It is written at the end of the next complete run. |
 
 ## 15. Web app (`src/frontend/`)
 
@@ -1000,10 +1018,10 @@ One page, `index.html`, with a menu. The address after `#` chooses the view: `#r
 
 | File | Functions |
 |---|---|
-| `app.js` | `request(path, body)`, `element(tag, text, children)`, `showView()`, `showAttention()`, `makeStars(kind, target, extra)` |
+| `app.js` | `request(path, body)`, `element(tag, className, text, children)`, `makeButton(text, busyText, action)`, `showView()`, `showAttention()`, `makeStars(kind, target, extra)` |
 | `reports.js` | Week list, four tabs, figures, bars, rebuild |
 | `conversation.js` | Messages beside the labels. Choosing a label marks its messages. Remove, after a question |
-| `reviews.js` | The list; a form with one choice per label; Confirm |
+| `reviews.js` | The list; under `#reviews/<key>` a form with one choice per label beside the messages; Confirm |
 | `leads.js` | Table |
 | `chat.js` | Question, answer with links, figures that can be opened. Keeps the last 3 questions and answers in a variable |
 
@@ -1147,3 +1165,4 @@ In step 4, the consent rule from `leads.py` isn't needed yet, because no buying 
 | 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? **Yes**: 60 conversations in under 30 seconds without an error, checked in step 3. A conversation costs 0.007 US dollars at this point, about two thirds of it for Azure Language | done |
 | 7 | How many RU does `list_states` need with 1,000 records, every 15 minutes? | 10 |
 | 8 | Azure Language missed the company in 2 of 7 conversations without consent, so the target "company without consent" would fail. Suggestion: if `find_feedback_and_leads` reports a company and there is no consent, also replace it in the messages before they are saved. The model has then seen the name, but it is never stored | 6 |
+| 9 | Do the executive texts reach 95%? **Yes: 32 of 32 sentences** in step 4. The first try reached 18 of 26, because the model named intents that weren't the most frequent, said percentages of all conversations, and judged. The ready-made lines and three rules in the prompt fixed this. The texts are now correct but dry, and mostly repeat the figures | done |

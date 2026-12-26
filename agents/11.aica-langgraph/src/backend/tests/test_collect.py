@@ -7,7 +7,7 @@ from datetime import timedelta
 import httpx
 import openai
 import pytest
-from aica import analysis, collect, masking, source, store
+from aica import analysis, collect, masking, reports, source, store
 from aica.clients import UnusableAnswer, Usage
 from aica.models import make_key
 from azure.core.exceptions import ClientAuthenticationError, HttpResponseError, ServiceRequestError
@@ -27,7 +27,11 @@ class World:
         self.masking_error = set()  # IDs
         self.analysis_error = {}  # ID -> exception
         self.status = {}  # ID -> status and reason
+        self.reports = 0  # how often a run looked for due reports
         self.during_analysis = None  # called once: something happens while a run is active
+
+    async def create_due_reports(self):
+        self.reports += 1
 
     async def mask(self, conversation):
         if conversation.id in self.masking_error:
@@ -84,6 +88,7 @@ def world(containers, clock, monkeypatch):
     world = World(containers, clock)
     monkeypatch.setattr(masking, "mask", world.mask)
     monkeypatch.setattr(analysis, "analyze", world.analyze)
+    monkeypatch.setattr(reports, "create_due_reports", world.create_due_reports)
     return world
 
 
@@ -455,3 +460,18 @@ def test_start_can_not_be_too_old(clock):
     assert collect.read_start("2026-11-01").day == 1
     with pytest.raises(ArgumentTypeError):
         collect.read_start("2026-09-01")
+
+
+def test_reports_only_after_a_complete_run(world, monkeypatch):
+    world.write("c-1")
+    monkeypatch.setattr(collect, "COST_LIMIT_USD", 0.0)
+    world.run()
+    assert world.reports == 0  # stopped at the limit
+    world.run()
+    assert world.reports == 0  # paused
+    asyncio.run(store.delete_pause("real"))
+    monkeypatch.setattr(collect, "COST_LIMIT_USD", 1.0)
+    world.run()
+    assert world.reports == 1
+    world.run(scope="test")
+    assert world.reports == 1

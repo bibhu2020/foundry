@@ -67,12 +67,22 @@ class FakeContainer:
     async def query_items(self, query, parameters=(), partition_key=None):
         """Understands only the conditions that our queries use."""
         values = {parameter["name"]: parameter["value"] for parameter in parameters}
-        for (partition, _), item in list(self.items.items()):
+        items = list(self.items.items())
+        if "ORDER BY c.started_at DESC" in query:
+            items = [(place, item) for place, item in items if "started_at" in item]
+            items.sort(key=lambda found: found[1]["started_at"], reverse=True)
+        for (partition, _), item in items:
             if partition_key and partition != partition_key:
                 continue
             if "c.id = 'record'" in query and item["id"] != "record":
                 continue
             if "@bot" in values and item["bot"] != values["@bot"]:
+                continue
+            if "@bots" in values and item["bot"] not in values["@bots"]:
+                continue
+            if "@weeks" in values and item["week"] not in values["@weeks"]:
+                continue
+            if "@statuses" in values and item["status"] not in values["@statuses"]:
                 continue
             if "@since" in values and item["_ts"] < values["@since"]:
                 continue
