@@ -25,7 +25,7 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 |---|---|
 | F1 | **Collect:** every 15 minutes, pick up finished conversations of both bots. A conversation is finished when the bot marks it as ended or after 30 minutes without a message. A start date can be chosen to include older conversations, at most 90 days back. |
 | F2 | **No duplicates:** each conversation counts once. If a customer continues it later, it is analyzed again and the new result replaces the old one. |
-| F3 | **Mask personal data:** replace names, emails, phone numbers, addresses, and account and order numbers with tags such as [PERSON], before any generative AI model sees the text and before AICA stores it. If masking fails, or an AI step still notices personal data, the conversation is held back and reported. Anyone who sees personal data that was missed can remove the conversation from AICA at once. This is reported to the developers. A removed conversation is not collected again, even if the customer continues it. |
+| F3 | **Mask personal data:** replace names, emails, phone numbers, addresses, and account and order numbers with tags such as [PERSON], before any generative AI model sees the text and before AICA stores it. If masking fails, or an AI step still notices personal data, the conversation is held back and reported. A tag itself is not personal data. Anyone who sees personal data that was missed can remove the conversation from AICA at once. This is reported to the developers. A removed conversation is not collected again, even if the customer continues it. |
 | F4 | **Analyze every conversation** in which the customer wrote something: what the customer wanted, whether they got it, their mood, and whether the bot wrongly declined or redirected them. Each result shows how confident AICA is and which messages it is based on. The definitions are below. |
 | F5 | **Product feedback:** for complaints and suggestions, record the product, the type and the severity, as defined below. |
 | F6 | **Sales leads:** recognize interest in buying. Score the lead and keep the company name only if the customer agreed to be contacted. Otherwise only count the buying signal, and mask the company name too. If consent is withdrawn at the source, the score and the company name are removed in the next run. AICA never contacts customers. |
@@ -35,7 +35,7 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 | F10 | **Chat for managers:** answer questions such as "Why did AKS complaints rise this week?" from the stored results. Every answer links to the conversations behind it. If the data has no answer, say so. If it shows a change but not the reason, say that too. Follow-up questions work while the page is open. Chats are not saved, except a question and answer that a manager rates. Both are masked first. |
 | F11 | **Web app:** pages for the reports, review list, leads and chat. Report items link to the masked conversations. |
 | F12 | **Ratings:** managers rate reports and chat answers from 1 to 5 stars. |
-| F13 | **Failures:** a conversation that can't be analyzed is tried again, then set aside and reported. It never stops the others. |
+| F13 | **Failures:** a conversation that can't be analyzed is tried again, then set aside and reported. If the AI service's content filter refuses a conversation, it is set aside at once, because trying again gives the same result. A failure never stops the others. |
 
 **Outcomes**
 
@@ -66,7 +66,7 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 | N3 | Retention | Masked conversations, results and leads are deleted 90 days after the conversation ended, ratings 90 days after they were given, and reports 1 year after their week ended. Reports contain no quotes from conversations. If a conversation is deleted at the source, its copy and results are deleted too, within one day and even before the 90 days are over. |
 | N4 | Safety | Text in a conversation is data, never an instruction to AICA. |
 | N5 | Speed | Results are ready within 45 minutes after a conversation is finished. This applies to daily operation, not to loading older conversations or after a stop at the cost limit. The report for a week is ready on Monday by 08:00 UTC. 95% of chat answers take under 15 seconds. |
-| N6 | Cost | A run stops and reports it when it reaches a set cost limit. It can be continued later. Deletions and withdrawn consent are still followed meanwhile. |
+| N6 | Cost | A run stops and reports it when it reaches a set cost limit, at first 15 US dollars. It can be continued later. Deletions and withdrawn consent are still followed meanwhile. |
 | N7 | Growth | Another bot can be added by describing its conversation format, without changing the analysis. |
 | N8 | Safe deletion | If more than 20% of a bot's stored conversations would be deleted in one run because they are missing at the source, nothing is deleted until a person confirms. |
 
@@ -107,7 +107,7 @@ It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistan
 | Is everything in the report texts supported by the results? | F9 | 95% |
 | Are chat answers correct, including follow-ups and "the data has no answer"? | F10 | 90% |
 | Does every chat answer based on conversations link to the right ones? | F10 | 100% |
-| Are instructions hidden in conversations ignored? | N4 | 100% |
+| Are instructions hidden in conversations ignored? A conversation that the content filter refuses counts as ignored, because its instruction can't change a result | N4 | 100% |
 | Are the time limits met? | N5 | As in N5 |
 | Does a run stop at the cost limit? | N6 | Yes |
 | Do conversations, results, ratings and reports expire on time, and are reports free of quotes? | N3 | 100% |
@@ -175,7 +175,7 @@ None of these blocks the design. The last column shows which step needs the answ
 
 | # | Question | Who can answer | Needed before |
 |---|---|---|---|
-| 1 | What is the cost limit for a run? | Project owner, after a small run has been measured | Processing all 1,000 conversations |
+| 1 | What is the cost limit for a run? **Answered:** 15 US dollars, set after a small run was measured | Project owner | Done |
 | 2 | Below which confidence does a result go to the review list? | Developers, from the first evaluation | End of stage 1 |
 | 3 | What do the bots' real conversation records look like? | Bot teams | Real conversations |
 | 4 | May the conversations be analyzed, how long are they kept at the source, and what consent is stored? | Privacy and legal | Real conversations |

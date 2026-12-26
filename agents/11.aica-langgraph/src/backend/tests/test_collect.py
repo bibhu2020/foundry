@@ -178,12 +178,12 @@ def test_results(world):
 # --- failures ---
 
 
-def make_refusal():
+def make_bad_request(code):
     response = httpx.Response(400, request=httpx.Request("POST", "https://test.invalid"))
-    return openai.BadRequestError("refused", response=response, body=None)
+    return openai.BadRequestError("refused", response=response, body={"code": code})
 
 
-@pytest.mark.parametrize("error", [UnusableAnswer(Usage()), make_refusal()])
+@pytest.mark.parametrize("error", [UnusableAnswer(Usage()), make_bad_request("invalid")])
 def test_failed_three_times(world, error):
     world.write("c-1")
     world.analysis_error["c-1"] = error
@@ -193,6 +193,20 @@ def test_failed_three_times(world, error):
         assert (world.status_of("c-1"), world.record("c-1")["attempts"]) == (status, attempts)
         assert world.record("c-1")["reason"] == type(error).__name__
     assert world.run() == []
+
+    del world.analysis_error["c-1"]
+    assert asyncio.run(collect.retry(make_key(BOT, "c-1")))
+    assert world.run() == ["c-1"]
+    assert world.status_of("c-1") == "counted"
+
+
+def test_refused_by_the_content_filter(world):
+    world.write("c-1")
+    world.analysis_error["c-1"] = make_bad_request("content_filter")
+    assert world.run() == ["c-1"]
+    assert (world.status_of("c-1"), world.record("c-1")["reason"]) == ("set_aside", "content_filter")
+    assert not world.has_transcript("c-1")
+    assert world.run() == []  # it would be refused again
 
     del world.analysis_error["c-1"]
     assert asyncio.run(collect.retry(make_key(BOT, "c-1")))

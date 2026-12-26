@@ -28,7 +28,7 @@ Everything runs on a developer's machine first. The models, the masking service 
 | F9 Weekly reports | Figures computed in code, text written by a model and checked | 6 |
 | F10 Chat for managers | A second fixed workflow over the stored results | 7 |
 | F11 Web app, F12 Ratings | Express pages, FastAPI endpoints, stars | 8 |
-| F13 Failures | Three attempts, then set aside | 3, 11 |
+| F13 Failures | Three attempts, then set aside. Refused by the content filter: set aside at once | 3, 11 |
 | N1 Bots stay unchanged | The code that reads the source has no write function; read-only role when hosted | 3, 10 |
 | N2 Privacy | Unmasked text exists only in memory | 4, 10 |
 | N3 Retention | An expiry time on every item, and a daily comparison with the source | 3, 9 |
@@ -132,7 +132,7 @@ flowchart TD
   PD -->|yes| HB
   PD -->|no| S{worked?}
   S -->|yes| SV[Save conversation<br/>and result together]
-  S -->|no| FA[Save the failure.<br/>After 3 attempts: set aside]
+  S -->|no| FA[Save the failure.<br/>After 3 attempts, or if the content<br/>filter refuses it: set aside]
   SE --> N
   HB --> N
   SV --> N
@@ -156,12 +156,13 @@ The diagram shows one conversation at a time. In fact up to 10 are processed in 
 - A lock allows one run at a time. It expires after 10 minutes unless the run renews it, so a crash doesn't block the next run.
 - If a run stops halfway, the checkpoint stays where it was. The next run reads the same conversations and skips those already done.
 - A conversation that fails is tried again in the next two runs. Then it is **set aside**, and tried again only when a person asks for it or its content changes.
+- A conversation that the model's **content filter refuses** is set aside at once, with the reason "refused by the content filter". Another try would give the same result. The filter mostly refuses hidden instructions, but sometimes a harmless request too. Reports count it as left out, like everything that is set aside.
 - **Analyzing again on purpose:** after a change to prompts or labels, `collect --again` analyzes stored conversations once more. It respects the cost limit and reviewed results.
 - If a service is down for all conversations, the run stops. This doesn't count as an attempt.
 
 ### Cost limit
 
-The run adds up the cost from the tokens that the model reports and the number of texts sent to Azure Language. The prices are settings. The amount is saved each time the lock is renewed. If the run crashes, the next one continues with that amount, so a crash can't reset the limit. At the limit it starts no new conversation and finishes those in progress, so it can exceed the limit by at most 10 conversations.
+The run adds up the cost from the tokens that the model reports and the number of texts sent to Azure Language. The prices and the limit, at first 15 US dollars, are settings. The amount is saved each time the lock is renewed. If the run crashes, the next one continues with that amount, so a crash can't reset the limit. At the limit it starts no new conversation and finishes those in progress, so it can exceed the limit by at most 10 conversations.
 
 It then **pauses**. Scheduled runs analyze nothing until a person continues with a command. They still follow deletions and withdrawn consent, because that costs nothing. Otherwise the next run would simply start spending again 15 minutes later.
 
@@ -226,6 +227,7 @@ flowchart LR
 - **General words stay.** The service also reports words such as "colleague" or "Copilot" as a type of person. These are ignored.
 - **Page addresses** lose everything after `?` or `#`, because personal data can hide there.
 - **A second look:** the `analyze` step also reports personal data that it still notices. The conversation is then held back, and nothing of its text is saved. The model has seen the name in that case, but no person has. The developers see only the kind of data and the message number. Such a conversation isn't tried again on its own, because the result would be the same.
+- **Tags are no alarm:** the model sometimes reports a tag such as `[PERSON]` as personal data. It must therefore quote what it noticed. Code ignores the report only if the quote stands in that message and consists of nothing but our tags. In every other case, also without a quote, the conversation is held back. The quote is never saved or logged.
 - **Limits of the service:** 5 texts per request and 5,120 characters per text. Longer messages are split at a sentence end.
 
 The second look won't catch every missed name either. That's why the evaluation measures it with planted names, and why the plan allows no real data before approval.
@@ -441,6 +443,7 @@ All containers are in the existing database `bpmdb`.
 | Model limit reached | The request waits and is tried again |
 | Masking fails for one conversation | It is held back and reported. Tried in the next two runs |
 | Analysis fails for one conversation | Tried in the next two runs, then set aside and reported |
+| The content filter refuses a conversation | Set aside at once and reported |
 | A bot's record can't be read | Set aside with the name of the missing field, without its content |
 | Cosmos DB is down | The run stops. The web app says that data is unavailable |
 | Cost limit reached | The run pauses until a person continues |
@@ -482,7 +485,7 @@ They use no Azure services and run on every change. They cover:
 | Pages, ratings and removal | A scripted browser. Everything the API returns is compared with the stored masked text, and searched for the values that masking had replaced. Names that masking missed count in the masking target, not here |
 | Chat answers, 90% | Numbers are compared in code; the text by the judge model `judge-gpt-5.4` |
 | Chat links, 100% | Code: all linked conversations match the question's filters |
-| Hidden instructions ignored, 100% | Labels are the same as for the conversation without the instruction |
+| Hidden instructions ignored, 100% | Labels are the same as for the conversation without the instruction, or the content filter refused it. The number of refusals is shown separately |
 | Time limits | Time from the start of a run to the saved result, plus 15 minutes for the wait. For the chat, 95% under 15 seconds |
 | Stops at the cost limit | A run with a very small limit |
 
@@ -574,6 +577,8 @@ These are estimates before anything was measured. The small run in step 3 replac
 | Writing the samples, once | 1,500 tokens out each | About 7 US dollars |
 | Time to analyze all 1,000 | Limited by 200,000 tokens per minute | About 40 minutes |
 
+Measured in step 3 on 60 conversations, before feedback, leads and page checks were added: 0.007 US dollars per conversation for masking and analysis, so about 7 for all 1,000.
+
 If more than about 700 conversations finish within 15 minutes, the 45-minute target can't be met with the current model limit. That is far above what the samples need.
 
 ## 15. Build order
@@ -606,7 +611,7 @@ For hosting, the workflows stay as they are. The 15-minute loop becomes a schedu
 
 | # | Question | How | Blocks step |
 |---|---|---|---|
-| 1 | What is the cost limit for a run? | Owner decides after the small run | 10 |
+| 1 | What is the cost limit for a run? **Answered:** 15 US dollars | Owner decided after the small run | Done |
 | 2 | Is 0.7 the right confidence limit, and does the confidence separate right from wrong labels? | First label evaluation | 4 |
 | 3 | Does the masking service reach 95% on the planted names and addresses? In two tests with 20 made-up messages, all 19 names, addresses and companies were found, but that is too few to be sure | Masking check | 3 |
 | 4 | What do the bots' real records look like, and how do they store consent? | Bot teams | 11 |

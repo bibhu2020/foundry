@@ -48,6 +48,7 @@ TAGS = {
     "IPAddress": "[IP_ADDRESS]",
     "CreditCardNumber": "[CARD]",
 }
+MASK_TAGS = {tag for tag, _ in RULES} | set(TAGS.values()) | {"[ID_NUMBER]"}  # all that can stand in a text
 IGNORED = ("PersonType", "DateTime", "Date", "Quantity", "URL", "Age")
 
 # Names that are also common words. Alone, they aren't replaced: "Will this work?"

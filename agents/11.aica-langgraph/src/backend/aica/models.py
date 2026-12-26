@@ -64,6 +64,7 @@ class Noticed(BaseModel):
 
     kind: Literal["name", "address", "contact", "number", "other"]
     message: int
+    quote: str  # only to recognize false alarms. Never saved, logged or printed
 
 
 class Evidence(BaseModel):

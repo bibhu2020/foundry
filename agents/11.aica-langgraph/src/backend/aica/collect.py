@@ -27,7 +27,7 @@ from azure.core.exceptions import (
 )
 
 from aica import analysis, masking, source, store
-from aica.clients import UnusableAnswer, Usage, add_usage, close_all, cost_of
+from aica.clients import UnusableAnswer, Usage, add_usage, close_all, cost_of, is_refused
 from aica.config import (
     CODE_VERSION,
     COST_LIMIT_USD,
@@ -209,8 +209,12 @@ async def process(job: Job) -> tuple[str, Usage]:
     try:
         result = await analysis.analyze(conversation, masked)
     except (UnusableAnswer, openai.BadRequestError) as error:
-        status = "set_aside" if attempts >= MAX_ATTEMPTS else "failed"
-        await store.save_conversation(make_record(conversation, status, type(error).__name__, job.hash, attempts), None)
+        if is_refused(error):
+            status, reason = "set_aside", "content_filter"
+        else:
+            status = "set_aside" if attempts >= MAX_ATTEMPTS else "failed"
+            reason = type(error).__name__
+        await store.save_conversation(make_record(conversation, status, reason, job.hash, attempts), None)
         usage = error.usage if isinstance(error, UnusableAnswer) else Usage()  # a refused request costs nothing
         return status, add_usage(masked.usage, usage)
 
