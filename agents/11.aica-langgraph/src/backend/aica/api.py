@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from aica import leads, reports, store
-from aica.catalog import INTENT_IDS, PRODUCT_IDS, PRODUCTS
+from aica.catalog import INTENT_IDS, PRODUCT_IDS, PRODUCT_NAMES
 from aica.clients import close_all
 from aica.figures import previous, week_of, week_start
 from aica.models import FeedbackType, Intent, Level, Mood, Outcome, Product, Severity, Signal
@@ -50,7 +50,6 @@ CHOICES = {
     "type": get_args(FeedbackType),
     "severity": get_args(Severity),
 }
-PRODUCT_NAMES = {product["id"]: product["name"] for product in PRODUCTS}
 
 Week = Annotated[str, Path(pattern=r"^\d{4}-W\d{2}$")]
 Key = Annotated[str, Path(pattern=r"^[a-z-]+_[A-Za-z0-9-]+$")]
@@ -151,7 +150,7 @@ async def show_report(week: str) -> dict:
     if not report:
         raise HTTPException(404)
     shown = {name: report[name] for name in ("created_at", "figures", "changes", "texts", "left_out_texts")}
-    return {"week": week, **shown, **await reports.report_state(report)}
+    return {"week": week, "products": PRODUCT_NAMES, **shown, **await reports.report_state(report)}
 
 
 @app.get("/api/reports/{week}")

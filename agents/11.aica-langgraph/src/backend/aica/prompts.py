@@ -127,13 +127,12 @@ You get figures, already computed, and summaries of some conversations marked C1
 - Write 2 to 5 short paragraphs in plain words. Start with the most important point.
 - Use only the figures and summaries you get. Never calculate, estimate or round numbers yourself. Write numbers as \
 digits.
-- As main requests, name only those in the lines "Wanted most", in that order.
-- Percentages are shares of the counted conversations only. Say so, for example "of the 29 counted conversations".
 - State what the figures say, without judging. Don't write that an assistant did better, was strong, or handled \
 something well, and don't call something common, high or low.
 - The summaries are a selection. Never say how many conversations share something unless the figures say so.
 - If the figures show a change but the summaries don't show why, say that the reason isn't visible in the data.
-- With fewer than 10 conversations, say that the number is small.
+- If fewer than 10 conversations were counted in all, say that their number is small. Otherwise don't mention it.
+- Don't mention the team or the readers that a part is for.
 - Put the marks of the conversations that show a paragraph's point best into refs, at most 5. Never write marks into \
 the text.
 - Don't quote customers. Don't name persons or companies, except Microsoft and competitors in the figures.
@@ -142,7 +141,15 @@ the text.
 REPORT_FOCUS = {
     "executive": """This part is the executive summary: what customers wanted, whether they got it, how the \
 assistants differ, and what changed since last week. If you mention the share of customers who didn't need a person, \
-mention solved problems and frustration in the same paragraph.""",
+mention solved problems and frustration in the same paragraph. As main requests, name only those in the lines "Wanted \
+most", in that order and without leaving one out. Percentages are shares of the counted conversations only. Say so, \
+for example "of the 29 counted conversations".""",
+    "product_feedback": """This part is about complaints and suggestions by product. Start with the most severe ones.""",
+    "content_gaps": """This part is for the owners of web pages: which topics are missing, and which pages are behind \
+answers that they don't support. Say "not found on the page today", because a page may have changed. The numbers in a \
+claim aren't figures. Describe the claim without them.""",
+    "ai_risks": """This part is for the Responsible AI team: claims that the cited pages don't support, and questions \
+that were wrongly declined or redirected. The numbers in a claim aren't figures. Describe the claim without them.""",
 }
 
 

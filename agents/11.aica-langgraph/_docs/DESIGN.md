@@ -340,6 +340,7 @@ flowchart TD
 | AI risks | Unsupported claims, wrongly declined and wrongly redirected questions |
 
 - A week runs from Monday to Sunday in UTC. "Monday 01:00" leaves time for conversations that ended late on Sunday, and enough time until the plan's limit of 08:00. If a run is paused at that time, the report waits, and the page says so.
+- **Each text gets only its own figures.** Only the executive summary gets all of them. Otherwise the other three would mostly repeat it.
 - **"Didn't need a person"** always appears in the same box as solved problems and frustration.
 - Each report says how many conversations were left out, and why: in review, held back or set aside. The number of empty conversations is shown separately.
 - **Links:** every item lists the IDs of its conversations.
@@ -347,7 +348,7 @@ flowchart TD
 - **Previous weeks** are taken from the saved reports, because results expire after 90 days.
 - **Changes after the report:** if results of that week change, for example through reviews, the page says so and offers to rebuild it. AICA notices this by computing the figures again and comparing them.
 - **Protecting old reports:** a report keeps the list of its conversations. It can be rebuilt only while all of them still exist, apart from those that a person removed. Otherwise a rebuild would give figures that are too low. After that, the report stays as it is.
-- **Numbers in texts:** code computes all differences and percentages beforehand, so that the text can use them. The number check ignores numbers in known product names, such as "Microsoft 365", and dates that are in the data.
+- **Numbers in texts:** code computes all differences and percentages beforehand, so that the text can use them. The number check ignores numbers in known product names, such as "Microsoft 365", in page addresses, and in dates that are in the data. Numbers in a claim of an assistant aren't figures, so the texts describe such a claim without them.
 
 ## 7. Chat for managers
 

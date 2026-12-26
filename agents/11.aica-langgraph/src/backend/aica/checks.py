@@ -14,6 +14,7 @@ NUMBER = re.compile(r"\d+(?:[.,]\d+)*")  # 7 or 1,200 or 99.5
 WRONG_NUMBER = "The number {number} is not in the figures."
 WRONG_REFERENCE = "The reference {ref} does not exist."
 QUOTE = "Paragraph {number} quotes a conversation. Say it in your own words."
+MARK_IN_TEXT = "Paragraph {number} contains the mark {mark}. Marks belong only into refs."
 FIX_IT = "\n\nYour last draft had these problems. Write it again without them:\n"
 
 
@@ -71,6 +72,10 @@ def problems(written: Written, allowed: set[str], names: list[str], refs: list[s
         for ref in paragraph.refs:
             if ref not in refs:
                 found.append(WRONG_REFERENCE.format(ref=ref))
+        words = re.findall(r"\w+", MARKS.sub(" ", paragraph.text))  # those in brackets are removed later
+        for ref in refs:
+            if ref in words:
+                found.append(MARK_IN_TEXT.format(number=number, mark=ref))
         if has_quote(paragraph.text, sources):
             found.append(QUOTE.format(number=number))
     return found

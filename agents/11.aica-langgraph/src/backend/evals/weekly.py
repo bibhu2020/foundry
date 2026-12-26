@@ -138,10 +138,11 @@ def share(part: int, whole: int) -> int | None:
 
 def count_again(records: list[dict]) -> dict:
     """The same figures as compute_group, counted with plain loops."""
-    result = {"conversations": 0, "empty": 0, "counted": 0, "wrongly_declined": 0, "wrongly_redirected": 0}
+    result = {"conversations": 0, "empty": 0, "counted": 0}
     result["left_out"] = {"review": 0, "held": 0, "failed": 0, "set_aside": 0, "removed": 0}
     for name in ("intent", "outcome", "mood", "frustration"):
         result[f"by_{name}"] = {}
+    refusals = {"wrongly_declined": [], "wrongly_redirected": []}
     feedback, signals, competitors, pages, topics = {}, {}, {}, {}, {}
     interested = checked = not_checked = 0
     for record in records:
@@ -160,7 +161,7 @@ def count_again(records: list[dict]) -> dict:
             counts[labels[name]] = counts.get(labels[name], 0) + 1
         for name in ("wrongly_declined", "wrongly_redirected"):
             if labels[name]:
-                result[name] += 1
+                refusals[name].append(key)
         for item in labels["feedback"]:
             feedback.setdefault((item["product"], item["type"], item["severity"]), []).append(key)
         if labels["buying"]:
@@ -183,6 +184,7 @@ def count_again(records: list[dict]) -> dict:
     result["high_frustration_percent"] = share(result["by_frustration"].get("high", 0), counted)
     result["claims_checked"] = checked
     result["not_checked"] = not_checked
+    result["refusals"] = [{"kind": name, "count": len(keys), "keys": sorted(keys)} for name, keys in refusals.items()]
     result["buying"] = {
         "conversations": interested,
         "signals": {name: len(keys) for name, keys in signals.items()},
@@ -259,7 +261,7 @@ async def judge_text(found: dict, name: str, records: list[dict]) -> tuple[list[
     """The verdict of the judge on each sentence of one report."""
     counted = [record for record in records if record["week"] == found["id"] and record["status"] == "counted"]
     chosen = reports.REPORTS[name](counted)
-    material = reports.make_material(found["id"], found["figures"], found["changes"], chosen)
+    material = reports.make_material(name, found["id"], found["figures"], found["changes"], chosen)
     sentences = split_sentences(found["texts"][name])
     if not sentences:
         return [], Usage()

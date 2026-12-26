@@ -15,6 +15,7 @@ PRODUCTS = read_list("products.json")
 NAMES = read_list("known_names.json")
 INTENT_IDS = tuple(intent["id"] for intent in INTENTS)
 PRODUCT_IDS = tuple(product["id"] for product in PRODUCTS)
+PRODUCT_NAMES = {product["id"]: product["name"] for product in PRODUCTS}
 COMPETITORS = tuple(NAMES["competitors"])
 
 

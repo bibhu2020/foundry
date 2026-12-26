@@ -103,7 +103,7 @@ nav a:hover {
   text-decoration: underline;
 }
 
-nav a[aria-current] {
+nav a[aria-current="page"] {
   background: var(--page);
   font-weight: 600;
 }
@@ -167,6 +167,32 @@ select {
 }
 
 /* Reports */
+.tabs {
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--line);
+}
+
+.tabs a {
+  border-radius: 6px 6px 0 0;
+}
+
+.tabs a[aria-current="page"] {
+  background: var(--side);
+  font-weight: 600;
+}
+
+.rows {
+  table-layout: fixed;
+}
+
+.rows tr:first-child td {
+  width: 40%; /* the first row decides the widths */
+}
+
+.rows th {
+  overflow-wrap: anywhere;
+}
+
 .text {
   max-width: 44rem;
   margin: 1.5rem 0;

@@ -63,7 +63,10 @@ def test_only_counted_records():
     assert everything["without_person_percent"] == 67
     assert everything["solved_percent"] == 67
     assert everything["high_frustration_percent"] == 33
-    assert everything["wrongly_declined"] == 1
+    assert everything["refusals"] == [
+        {"kind": "wrongly_declined", "count": 1, "keys": ["ask-microsoft_2"]},
+        {"kind": "wrongly_redirected", "count": 0, "keys": []},
+    ]
     assert found["store-assistant"]["by_intent"] == {"order_status": 1}
 
 
@@ -105,5 +108,6 @@ def test_compare():
     assert changes["all"]["solved_percent"] == 50
     assert changes["all"]["by_intent"] == {"how_to": 1, "pricing": -2}
     assert changes["all"]["feedback"] == {"aks complaint high": 1}
+    assert changes["all"]["refusals"] == {"wrongly_declined": 0, "wrongly_redirected": 0}
     assert changes["store-assistant"]["conversations"] == -1
     assert changes["store-assistant"]["solved_percent"] is None
