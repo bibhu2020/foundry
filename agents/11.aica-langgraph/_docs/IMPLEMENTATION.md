@@ -187,7 +187,7 @@ def is_refused(error) -> bool:           # the content filter refused the text
 |---|---|
 | `intents.json` | `[{"id": "pricing", "description": "Asks what something costs, or for a quote"}, ...]`, about 15, the last one `other` |
 | `products.json` | `[{"id": "aks", "name": "Azure Kubernetes Service", "aliases": ["AKS"], "bot": "ask-microsoft"}, ...]`, about 40, the last one `other` |
-| `known_names.json` | `{"vendors": [...], "competitors": [...], "competitor_products": [...], "assistants": ["Copilot", "Cortana", "Alexa", "Siri"], "not_names": ["im", "sales", "support"]}`. The last list holds words that Azure Language takes for companies by mistake |
+| `known_names.json` | `{"vendors": [...], "competitors": [...], "competitor_products": [...], "assistants": ["Copilot", "Cortana", "Alexa", "Siri"], "not_names": ["blue", "im", "sales", "sharing", "support"]}`. The last list holds words that Azure Language takes for companies by mistake |
 
 `catalog.py` reads them once into `INTENTS`, `PRODUCTS`, `COMPETITORS` and `KNOWN_NAMES`. The last holds the lower-case form of all names, aliases, vendors, competitors, their products, assistants and `not_names`. `load_page(url) -> str | None` finds a file in `data/pages/` by the `url:` line at its top.
 
@@ -279,7 +279,7 @@ class Labels(TypedDict):
 Reads the bots' data. It contains no function that writes.
 
 ```python
-BOTS = ("ask-microsoft",)                 # step 5 adds "store-assistant"
+BOTS = ("ask-microsoft", "store-assistant")
 SUBJECTS = {
   "ask-microsoft": "Azure and Microsoft's cloud products",
   "store-assistant": "products, orders and returns in the Microsoft Store"}
@@ -1161,7 +1161,7 @@ In step 4, the consent rule from `leads.py` isn't needed yet, because no buying 
 | 2 | Does the strict output format accept these shapes, including `Buying \| None` and lists with about 40 fixed values? **Yes**, checked in step 1 | done |
 | 3 | Does the model's content filter refuse conversations with hidden instructions? **Yes, some.** It refused 1 of Ask Microsoft's 3 in step 3, and two harmless requests in step 1. The other 2 got the same labels as their twins. A refused conversation is set aside at once and counts as ignored | done |
 | 4 | How often does `analyze` report personal data where there is none? **7 of 60**, checked in step 3. All were false alarms: the model reported tags such as `[PERSON]`. The model now also quotes what it noticed, and code ignores tags | done |
-| 5 | Which other categories does Azure Language return for the samples? **None that matter.** It took a few harmless words for companies, which are now in the lists. Checked in step 2 for Ask Microsoft; look again in step 5 | 5 |
+| 5 | Which other categories does Azure Language return for the samples? **None that matter.** It took a few harmless words for companies, which are now in the lists. Checked in step 2 for Ask Microsoft. In step 5, no other categories came up for Store Assistant either, but 4 of its 60 conversations lost harmless words: `blue`, `Sharing`, and the typing mistakes `bakc` and `mony`. The first two are now in `not_names` | done |
 | 6 | Do 10 conversations at a time stay within the model limit shared with SREBuddy? **Yes**: 60 conversations in under 30 seconds without an error, checked in step 3. A conversation costs 0.007 US dollars at this point, about two thirds of it for Azure Language | done |
 | 7 | How many RU does `list_states` need with 1,000 records, every 15 minutes? | 10 |
 | 8 | Azure Language missed the company in 2 of 7 conversations without consent, so the target "company without consent" would fail. Suggestion: if `find_feedback_and_leads` reports a company and there is no consent, also replace it in the messages before they are saved. The model has then seen the name, but it is never stored | 6 |

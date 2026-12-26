@@ -96,6 +96,12 @@ def test_known_names_stay(monkeypatch):
     assert texts_of(mask(monkeypatch, ["AKS, Copilot or AWS"], found)) == ["AKS, Copilot or AWS"]
 
 
+def test_harmless_words_of_store_assistant_stay(monkeypatch):
+    text = "Is the Surface Laptop in blue sold here? I sent the invite from Sharing."
+    found = {"blue": "Organization", "Sharing": "Organization"}
+    assert texts_of(mask(monkeypatch, [text], found)) == [text]
+
+
 def test_words_that_are_no_names_stay(monkeypatch):
     found = {"sales": "Organization", "im": "Organization", "Azure Kubernetes": "Organization"}
     text = "im asking sales about Azure Kubernetes"

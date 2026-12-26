@@ -11,7 +11,7 @@ from aica.clients import cosmos_db
 from aica.config import IDLE_MINUTES
 from aica.models import Conversation, Message, ended_at
 
-BOTS = ("ask-microsoft",)  # step 5 adds "store-assistant"
+BOTS = ("ask-microsoft", "store-assistant")
 SUBJECTS = {
     "ask-microsoft": "Azure and Microsoft's cloud products",
     "store-assistant": "products, orders and returns in the Microsoft Store",
@@ -84,6 +84,15 @@ def read_iso_time(record: dict, field: str) -> datetime:
     return time.astimezone(UTC)
 
 
+def read_millisecond_time(record: dict, field: str) -> datetime:
+    """A required time in milliseconds since 1970, such as 1797505723000."""
+    milliseconds = read_field(record, field, int)
+    try:
+        return datetime.fromtimestamp(milliseconds / 1000, UTC)
+    except (ValueError, OverflowError, OSError) as error:  # far outside of any calendar
+        raise Unreadable(field) from error
+
+
 def from_ask_microsoft(bot: str, raw: dict) -> Conversation:
     """The format of Ask Microsoft."""
     roles = {"user": "customer", "assistant": "bot"}
@@ -111,10 +120,39 @@ def from_ask_microsoft(bot: str, raw: dict) -> Conversation:
     )
 
 
+def from_store_assistant(bot: str, raw: dict) -> Conversation:
+    """The format of Store Assistant."""
+    roles = {"customer": "customer", "bot": "bot"}
+    messages = []
+    for number, item in enumerate(read_field(raw, "turns", list), start=1):
+        role = read_field(item, "from", str)
+        if role not in roles:
+            raise Unreadable("from")
+        message = Message(
+            number=number,
+            role=roles[role],
+            text=remove_extras(read_field(item, "body", str)),
+            sent_at=read_millisecond_time(item, "at"),
+            cited_pages=[remove_extras(page) for page in item.get("links") or []],
+        )
+        messages.append(message)
+    if not messages:
+        raise Unreadable("turns")
+    return Conversation(
+        bot=bot,
+        id=raw["id"],
+        ended=raw.get("state") == "closed",
+        may_contact=raw.get("marketingConsent") == "granted",
+        messages=messages,
+    )
+
+
 def to_conversation(bot: str, raw: dict) -> Conversation:
     """A bot's record in our own shape."""
     if bot in ("ask-microsoft", "test-bot"):  # evals/collecting.py uses the same format
         return from_ask_microsoft(bot, raw)
+    if bot == "store-assistant":
+        return from_store_assistant(bot, raw)
     raise ValueError(f"Unknown bot {bot}")
 
 

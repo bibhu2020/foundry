@@ -72,8 +72,10 @@
     "Store Assistant"
   ],
   "not_names": [
+    "blue",
     "im",
     "sales",
+    "sharing",
     "support"
   ]
 }
