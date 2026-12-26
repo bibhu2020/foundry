@@ -1,6 +1,6 @@
 # SREBuddy sample data
 
-The folders are in `10.wiki-rag-langgraph/data/`, next to `_docs/`, and paths below start from `10.wiki-rag-langgraph/`. They stand in for the real sources until the connectors are built. Load only `data/wiki/` and `data/sharepoint/` into the index.
+The folders are in `10.srebuddy-rag-langgraph/data/`, next to `_docs/`, and paths below start from `10.srebuddy-rag-langgraph/`. They stand in for the real sources until the connectors are built. Load only `data/wiki/` and `data/sharepoint/` into the index.
 
 | Folder | Stands in for | Files | Formats |
 |---|---|---|---|

@@ -252,7 +252,7 @@ resource "azurerm_cosmosdb_sql_container" "chat_history" {
   default_ttl           = var.cosmos_chat_history_ttl_seconds
 }
 
-# SREBuddy (agents/10.wiki-rag-langgraph). They share the database's throughput.
+# SREBuddy (agents/10.srebuddy-rag-langgraph). They share the database's throughput.
 # Partition keys can't be changed later without recreating the container.
 resource "azurerm_cosmosdb_sql_container" "srebuddy_ingestion" {
   name                  = "srebuddy-ingestion"

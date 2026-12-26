@@ -34,7 +34,7 @@ You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 20 or l
 3. Install the packages of the web page:
 
    ```bash
-   cd agents/10.wiki-rag-langgraph/src/frontend
+   cd agents/10.srebuddy-rag-langgraph/src/frontend
    npm ci
    ```
 
@@ -45,14 +45,14 @@ You need Python 3.11 or later, [uv](https://docs.astral.sh/uv/), Node.js 20 or l
 Start the backend in one terminal:
 
 ```bash
-cd agents/10.wiki-rag-langgraph/src/backend
+cd agents/10.srebuddy-rag-langgraph/src/backend
 uv run --group srebuddy uvicorn srebuddy.api:app --host 127.0.0.1 --port 8000
 ```
 
 Start the web page in another:
 
 ```bash
-cd agents/10.wiki-rag-langgraph/src/frontend
+cd agents/10.srebuddy-rag-langgraph/src/frontend
 npm start
 ```
 

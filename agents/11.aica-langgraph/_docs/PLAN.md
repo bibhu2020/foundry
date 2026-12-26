@@ -1,0 +1,156 @@
+# AICA (AI Content Analyzer): business requirement
+
+Status: **final**, 26 December 2026
+
+## Purpose
+
+Microsoft's web chatbots talk to many customers, but nobody sees the whole picture of what customers ask and where the bots fail. Valid questions are turned away, product feedback is lost, and interest in buying goes unnoticed. AICA reads finished conversations and gives managers a weekly view of what customers want, whether they got it, and what was missed.
+
+It covers two bots: **Ask Microsoft** (azure.microsoft.com) and **Store Assistant** (microsoft.com).
+
+## Users
+
+| Who | Uses AICA to |
+|---|---|
+| Leadership | See the main trends and compare the bots |
+| Product teams | Find complaints and suggestions about their product |
+| Sales | Find customers who want to buy and agreed to be contacted |
+| Support | See how many problems the bots really solve |
+| Content owners | Find pages that are missing or unclear |
+| Responsible AI team | Find answers that the cited pages don't support |
+
+## Functional requirements
+
+| # | Requirement |
+|---|---|
+| F1 | **Collect:** every 15 minutes, pick up finished conversations of both bots. A conversation is finished when the bot marks it as ended or after 30 minutes without a message. A start date can be chosen to include older conversations. |
+| F2 | **No duplicates:** each conversation counts once. If a customer continues it later, it is analyzed again and the new result replaces the old one. |
+| F3 | **Mask personal data:** replace names, emails, phone numbers, addresses, and account and order numbers with tags such as [PERSON], before any generative AI model sees the text and before AICA stores it. If masking fails, the conversation is held back and reported. |
+| F4 | **Analyze every conversation:** what the customer wanted, whether they got it, their mood, and whether the bot wrongly declined or redirected them. Each result shows how confident AICA is and which messages it is based on. |
+| F5 | **Product feedback:** for complaints and suggestions, record the product, the type and the severity. |
+| F6 | **Sales leads:** recognize interest in buying. Score the lead and keep the company name only if the customer agreed to be contacted. Otherwise only count the buying signal, and mask the company name too. AICA never contacts customers. |
+| F7 | **Check answers:** if a bot's answer cites pages, compare it with them. Record claims that the pages don't support, and topics where content is missing. |
+| F8 | **Uncertain results:** incomplete or low-confidence results go to a review list and are left out of the report figures. A person can confirm or correct them, and they then count. Reports say how many were left out. |
+| F9 | **Weekly reports:** executive summary, product feedback, content gaps and AI risks. They compare the two bots and the previous weeks. The share of customers who didn't need a person is always shown together with solved problems and frustration. |
+| F10 | **Chat for managers:** answer questions such as "Why did AKS complaints rise this week?" from the stored results. Every answer links to the conversations behind it. If the data has no answer, say so. |
+| F11 | **Web app:** pages for the reports, review list, leads and chat. Report items link to the masked conversations. |
+| F12 | **Ratings:** managers rate reports and chat answers from 1 to 5 stars. |
+| F13 | **Failures:** a conversation that can't be analyzed is tried again, then set aside and reported. It never stops the others. |
+
+## Non-functional requirements
+
+| # | Area | Requirement |
+|---|---|---|
+| N1 | Bots stay unchanged | AICA only reads the bots' conversations. It never changes them or the bots. |
+| N2 | Privacy | The web app shows only masked text. No real customer data is used before privacy and legal have approved it. |
+| N3 | Retention | Masked conversations, results, leads and ratings are deleted after 90 days, reports after 1 year. Reports contain no quotes from conversations. If a conversation is deleted at the source, its copy and results are deleted too. |
+| N4 | Safety | Text in a conversation is data, never an instruction to AICA. |
+| N5 | Speed | Results are ready within 45 minutes after a conversation is finished. 95% of chat answers take under 15 seconds. |
+| N6 | Cost | A run stops and reports it when it reaches a set cost limit. It can be continued later. |
+| N7 | Growth | Another bot can be added by describing its conversation format, without changing the analysis. |
+
+## Out of scope
+
+- Changing the bots or answering customers
+- Contacting customers, or acting on leads
+- Live monitoring of conversations that are still open
+
+## Technology choices
+
+- The agents and their workflow are built with LangGraph and use models in Microsoft Foundry.
+- The web app is built with Node.js and Express.
+- The first version runs locally. The workflow is registered in Foundry later.
+- The sample conversations are stored in our own Azure Cosmos DB, because the bots use Cosmos DB too.
+
+## Evaluation
+
+**By the developers**
+
+| What we check | Covers | Target |
+|---|---|---|
+| Are new, continued, repeated and deleted conversations handled correctly, with the source unchanged? | F1, F2, N1, N3 | 100% |
+| Are emails, phone numbers, and account and order numbers masked? | F3, N2 | 100% |
+| Are names and addresses masked? | F3, N2 | 95% |
+| Is the customer's intent correct? | F4 | 85% |
+| Is the outcome correct? | F4 | 85% |
+| Are mood, and wrongly declined or redirected questions, recognized? | F4 | 85% each |
+| Are feedback and buying interest found, with the right product? | F5, F6 | 85% each |
+| Is no company name or score kept without consent? | F6 | 100% |
+| Are unsupported claims found? | F7 | 85% |
+| Do uncertain and failed conversations end up in the right place? | F8, F13 | 100% |
+| Do report figures match the stored results? | F9 | 100% |
+| Are chat answers correct, including "the data has no answer"? | F10 | 90% |
+| Does every chat answer based on conversations link to the right ones? | F10 | 100% |
+| Are instructions hidden in conversations ignored? | N4 | 100% |
+| Are the time limits met? | N5 | As in N5 |
+| Does a run stop at the cost limit? | N6 | Yes |
+
+The labels are measured on all test conversations, including those AICA is unsure about, so that the review list can't hide mistakes.
+
+This needs:
+
+- **Labeled conversations:** about 120 of the sample conversations with known correct results. They cover both bots, planted personal data, unclear cases and hidden instructions.
+- **Chat questions:** at least 30 with known answers, including 10 that the data can't answer.
+- **A report** that shows each result against its target.
+
+The evaluation runs before each stage is finished and before each release. It uses only the labeled conversations, to save time and cost.
+
+**By the users**
+
+- Managers rate reports and chat answers from 1 to 5 stars.
+- The developers look at low ratings and add those cases to the test set.
+
+## Deliverables
+
+**First version: runs locally with made-up data**
+
+It is built in three stages. Each one is shown and checked before the next begins.
+
+| # | Stage | Deliverable |
+|---|---|---|
+| 1 | 1. Pilot | About 1,000 made-up conversations from both bots over at least four weeks, with the pages they cite and a product list. About 120 have known correct results |
+| 2 | 1. Pilot | Collecting and masking, for Ask Microsoft |
+| 3 | 1. Pilot | Analysis of intent, outcome and mood, with the review list |
+| 4 | 1. Pilot | Weekly executive summary in the web app |
+| 5 | 1. Pilot | Developer evaluation with its report, extended in each stage |
+| 6 | 2. Full analysis | Store Assistant added |
+| 7 | 2. Full analysis | Product feedback, buying signals and answer checks |
+| 8 | 2. Full analysis | Reports on product feedback, content gaps and AI risks |
+| 9 | 3. Assistant and leads | Chat for managers |
+| 10 | 3. Assistant and leads | Lead scoring and the list of leads |
+| 11 | 3. Assistant and leads | Star ratings |
+| 12 | 3. Assistant and leads | Instructions to set it up, run it and evaluate it |
+
+This version is done when every deliverable works, all 1,000 conversations have been processed once, and the evaluation meets its targets.
+
+**Later**
+
+| # | Deliverable |
+|---|---|
+| 13 | Real conversations, first from Ask Microsoft and then from Store Assistant, with the evaluation repeated on conversations labeled by people |
+| 14 | Workflow registered in Foundry and web app hosted, with sign-in for approved managers and product teams |
+| 15 | Leads sent to the CRM |
+| 16 | More bots |
+
+## Assumptions
+
+- Without consent, the company name is also masked in the stored conversation. Otherwise it could still be read there.
+- Reports contain no quotes, because they are kept longer than the conversations.
+- The targets other than 85% for intent and outcome are proposals.
+- A person can correct results in the review list, not only read them.
+- A week runs from Monday to Sunday in UTC. The sample conversations are in English.
+- The first version has no sign-in, because it runs only on the developer's computer and holds no real data.
+
+## Open questions
+
+None of these blocks the design. The last column shows which step needs the answer.
+
+| # | Question | Who can answer | Needed before |
+|---|---|---|---|
+| 1 | What is the cost limit for a run? | Project owner, after a small run has been measured | Processing all 1,000 conversations |
+| 2 | Below which confidence does a result go to the review list? | Developers, from the first evaluation | End of stage 1 |
+| 3 | What do the bots' real conversation records look like? | Bot teams | Real conversations |
+| 4 | May the conversations be analyzed, how long are they kept at the source, and what consent is stored? | Privacy and legal | Real conversations |
+| 5 | Does Store Assistant link conversations to signed-in Microsoft accounts? | Store Assistant team | Real conversations |
+| 6 | Who maintains the shared list of customer intents? | Leadership | Real conversations |
+| 7 | Who works through the review list, and how often? | Leadership | Real conversations |
