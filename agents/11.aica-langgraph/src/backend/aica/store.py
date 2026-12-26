@@ -86,6 +86,16 @@ async def list_by_status(statuses: list[str], bots: tuple[str, ...]) -> list[dic
     return sorted([item async for item in items], key=lambda item: item["ended_at"])
 
 
+async def list_leads(bots: tuple[str, ...]) -> list[dict]:
+    """The records with a lead score, whose customers may be contacted."""
+    items = conversations.query_items(
+        "SELECT * FROM c WHERE c.id = 'record' AND ARRAY_CONTAINS(@bots, c.bot) AND c.status = 'counted' "
+        "AND c.may_contact = true AND IS_NUMBER(c.labels.buying.score)",
+        parameters=[{"name": "@bots", "value": list(bots)}],
+    )
+    return [item async for item in items]
+
+
 async def list_weeks(bots: tuple[str, ...]) -> list[str]:
     """The weeks from which there are records, oldest first."""
     items = conversations.query_items(
@@ -420,6 +430,39 @@ async def save_report(report: dict) -> None:
     week_end = datetime.combine(week_start(report["id"]) + timedelta(weeks=1), datetime.min.time(), UTC)
     expires = week_end + timedelta(days=KEEP_REPORT_DAYS)
     await reports.upsert_item(report | {"year": report["id"][:4], "ttl": remaining_seconds(expires)})
+
+
+# --- ratings ---
+
+
+def rating_id(kind: str, target: str) -> str:
+    """One user has one rating per report or answer."""
+    return f"{kind}-{target}"
+
+
+async def save_rating(user_id: str, rating: dict) -> None:
+    """Save a rating, or replace the one that this user gave before."""
+    item = rating | {
+        "id": rating_id(rating["kind"], rating["target"]),
+        "user_id": user_id,
+        "rated_at": now().isoformat(),
+        "ttl": remaining_seconds(now() + timedelta(days=KEEP_DAYS)),
+    }
+    await ratings.upsert_item(item)
+
+
+async def read_stars(user_id: str, kind: str, target: str) -> int | None:
+    """The stars that this user gave, or None."""
+    rating = await read_or_none(ratings, rating_id(kind, target), user_id)
+    return rating["stars"] if rating else None
+
+
+async def list_low_ratings(most_stars: int) -> list[dict]:
+    """The ratings of all users with at most this many stars, newest first."""
+    items = ratings.query_items(
+        "SELECT * FROM c WHERE c.stars <= @most_stars", parameters=[{"name": "@most_stars", "value": most_stars}]
+    )
+    return sorted([item async for item in items], key=lambda item: item["rated_at"], reverse=True)
 
 
 # --- the user ---

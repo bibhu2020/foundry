@@ -2,7 +2,7 @@
 
 const TURNS_KEPT = 3;
 const MAX_QUESTION = 2000;
-let turns = []; // { question, found }, oldest first
+let turns = []; // { question, found, rating }, oldest first
 
 function showChat() {
   const answers = element("div", "", "", turns.map(makeTurn));
@@ -33,12 +33,17 @@ async function askQuestion(input, answers) {
   if (!question) {
     throw new Error("Please enter a question.");
   }
-  const history = turns.map((turn) => ({
-    question: turn.question,
-    answer: turn.found.paragraphs.map((paragraph) => paragraph.text).join("\n"),
-  }));
+  const history = turns.map((turn) => ({ question: turn.question, answer: turn.rating.answer }));
   const found = await request("/chat", { question, history });
-  turns = [...turns, { question, found }].slice(-TURNS_KEPT);
+  const rating = {
+    kind: "answer",
+    target: found.answer_id,
+    stars: null,
+    question,
+    answer: found.paragraphs.map((paragraph) => paragraph.text).join("\n"),
+    conversation_keys: found.conversations,
+  };
+  turns = [...turns, { question, found, rating }].slice(-TURNS_KEPT);
   input.value = "";
   const last = makeTurn(turns.at(-1));
   answers.append(last);
@@ -46,7 +51,7 @@ async function askQuestion(input, answers) {
   last.focus(); // so that screen readers go on with the answer
 }
 
-function makeTurn({ question, found }) {
+function makeTurn({ question, found, rating }) {
   const answer = element("section", "text answer", "", [element("h3", "", question)]);
   let number = 1;
   for (const { text, keys } of found.paragraphs) {
@@ -61,6 +66,7 @@ function makeTurn({ question, found }) {
   if (found.figures) {
     answer.append(makeFigures(found));
   }
+  answer.append(makeStars(rating));
   return answer;
 }
 

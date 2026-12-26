@@ -3,12 +3,13 @@
 uvicorn aica.api:app --host 127.0.0.1 --port 8100
 """
 
+import asyncio
 import logging
 import traceback
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
-from typing import Annotated, get_args
+from typing import Annotated, Literal, get_args
 
 import openai
 from azure.core.exceptions import AzureError, ClientAuthenticationError
@@ -19,14 +20,16 @@ from pydantic import BaseModel, Field
 from aica import chat, leads, reports, store
 from aica.catalog import INTENT_IDS, PRODUCT_IDS, PRODUCT_NAMES
 from aica.clients import close_all
-from aica.config import CHAT_HISTORY, MAX_QUESTION_CHARS
+from aica.config import CHAT_HISTORY, CHAT_MAX_CONVERSATIONS, MAX_QUESTION_CHARS
 from aica.figures import previous, week_of, week_start
+from aica.masking import MaskingError, mask_text
 from aica.models import FeedbackType, Intent, Level, Mood, Outcome, Product, Severity, Signal
 from aica.source import BOTS
 
 ALLOWED_HOSTS = ("127.0.0.1:8100", "localhost:8100")
 SCOPE = "real"
 NEEDS_ATTENTION = ["held", "set_aside", "removed"]
+MAX_ANSWER_CHARS = 10_000
 
 CANT_REBUILD = (
     "Some conversations of this week no longer exist. A new report would show figures that are too low, "
@@ -35,6 +38,7 @@ CANT_REBUILD = (
 CHANGED = "This conversation has changed in the meantime. Please check it again."
 STORAGE_DOWN = "The data isn't available at the moment. Try again in a minute."
 MODEL_BUSY = "The AI model is busy. Try again in a minute."
+NOT_SAVED = "The rating couldn't be saved. Try again later."
 NOT_SIGNED_IN = "Run `az login`, then try again."
 UNKNOWN_ERROR = "Something went wrong. Check the backend log."
 WAITS_FOR_MONDAY = "The report for {week} is written after Monday 01:00 UTC."
@@ -52,8 +56,10 @@ CHOICES = {
     "severity": get_args(Severity),
 }
 
-Week = Annotated[str, Path(pattern=r"^\d{4}-W\d{2}$")]
-Key = Annotated[str, Path(pattern=r"^[a-z-]+_[A-Za-z0-9-]+$")]
+WEEK_PATTERN = r"^\d{4}-W\d{2}$"
+KEY_PATTERN = r"^[a-z-]+_[A-Za-z0-9-]+$"
+Week = Annotated[str, Path(pattern=WEEK_PATTERN)]
+Key = Annotated[str, Path(pattern=KEY_PATTERN)]
 
 logging.basicConfig(format="%(levelname)s: %(message)s")
 log = logging.getLogger("aica")
@@ -151,7 +157,8 @@ async def show_report(week: str) -> dict:
     if not report:
         raise HTTPException(404)
     shown = {name: report[name] for name in ("created_at", "figures", "changes", "texts", "left_out_texts")}
-    return {"week": week, "products": PRODUCT_NAMES, **shown, **await reports.report_state(report)}
+    stars = await store.read_stars(store.local_user_id(), "report", week)
+    return {"week": week, "products": PRODUCT_NAMES, "stars": stars, **shown, **await reports.report_state(report)}
 
 
 @app.get("/api/reports/{week}")
@@ -294,6 +301,31 @@ async def review(key: Key, body: Review) -> Response:
     return JSONResponse({"text": CHANGED}, status_code=409)
 
 
+# --- leads ---
+
+
+def is_lead(record: dict) -> bool:
+    """Whether the customer agreed to be contacted. Checked here too, so that no query can show too much."""
+    if record["status"] != "counted" or record["may_contact"] is not True:
+        return False
+    buying = record["labels"]["buying"]
+    return bool(buying) and buying["score"] is not None
+
+
+@app.get("/api/leads")
+async def list_leads() -> list[dict]:
+    """The customers who want to buy and may be contacted, highest score first."""
+    found = []
+    for record in await store.list_leads(BOTS):
+        if not is_lead(record):
+            continue
+        buying = record["labels"]["buying"]
+        lead = {name: buying[name] for name in ("company", "score", "signals", "competitors")}
+        lead |= {"product": PRODUCT_NAMES[buying["product"]], "key": record["conversation_key"]}
+        found.append(lead | {"ended_at": record["ended_at"]})
+    return sorted(found, key=lambda lead: (lead["score"], lead["ended_at"]), reverse=True)
+
+
 # --- chat ---
 
 
@@ -316,3 +348,58 @@ async def ask_chat(body: Question) -> dict:
     """Answer a question about the analyzed conversations. Nothing is saved."""
     found = await chat.answer(body.question, [turn.model_dump() for turn in body.history])
     return found | {"products": PRODUCT_NAMES}
+
+
+# --- ratings ---
+
+
+class ReportRating(BaseModel):
+    """Stars for all four texts of a week."""
+
+    kind: Literal["report"]
+    target: str = Field(pattern=WEEK_PATTERN)
+    stars: int = Field(ge=1, le=5)
+
+
+class AnswerRating(BaseModel):
+    """Stars for an answer of the chat, with a copy of it, because the chat saves nothing."""
+
+    kind: Literal["answer"]
+    target: str = Field(pattern=r"^[0-9a-f]{32}$")  # its answer_id
+    stars: int = Field(ge=1, le=5)
+    question: str = Field(min_length=1, max_length=MAX_QUESTION_CHARS)
+    answer: str = Field(min_length=1, max_length=MAX_ANSWER_CHARS)
+    conversation_keys: list[Annotated[str, Field(pattern=KEY_PATTERN)]] = Field(max_length=CHAT_MAX_CONVERSATIONS)
+
+
+async def check_target(body: ReportRating | AnswerRating) -> None:
+    """404 if the report, or a conversation behind the answer, is gone.
+
+    A rating keeps a copy of the answer, and a deletion that has already happened wouldn't reach it.
+    """
+    if body.kind == "report":
+        if not await store.read_report(body.target):
+            raise HTTPException(404)
+        return
+    for record in await asyncio.gather(*[store.read_record(key) for key in body.conversation_keys]):
+        if not record or record["status"] == "removed":
+            raise HTTPException(404)
+
+
+@app.post("/api/ratings", status_code=204)
+async def rate(body: Annotated[ReportRating | AnswerRating, Field(discriminator="kind")]) -> Response:
+    """Save the stars. A manager might type a name, so question and answer are masked first."""
+    try:
+        await check_target(body)
+        rating = {"question": None, "answer": None, "conversation_keys": []} | body.model_dump()
+        if body.kind == "answer":
+            rating["question"], rating["answer"] = await asyncio.gather(
+                mask_text(body.question), mask_text(body.answer)
+            )
+        await store.save_rating(store.local_user_id(), rating)
+    except ClientAuthenticationError:
+        raise  # the page then says how to sign in
+    except (MaskingError, AzureError) as error:
+        log.error("Rating not saved: %s", type(error).__name__)
+        return JSONResponse({"text": NOT_SAVED}, status_code=503)
+    return Response(status_code=204)

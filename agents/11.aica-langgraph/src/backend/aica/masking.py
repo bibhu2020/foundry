@@ -3,6 +3,7 @@
 import math
 import re
 from dataclasses import dataclass, replace
+from datetime import UTC, datetime
 
 from aica.catalog import KNOWN_NAMES
 from aica.clients import Usage, language
@@ -282,3 +283,10 @@ async def mask(conversation: Conversation) -> Masked:
             text = replace_name(text, name, tag)
         messages.append(replace(message, text=text))
     return Masked(messages, sorted(companies), usage)
+
+
+async def mask_text(text: str) -> str:
+    """Replace the personal data in a single text, company names included."""
+    message = Message(number=1, role="customer", text=text, sent_at=datetime.now(UTC), cited_pages=[])
+    masked = await mask(Conversation("", "", True, False, [message]))
+    return masked.messages[0].text

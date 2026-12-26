@@ -4,10 +4,11 @@ import asyncio
 import json
 
 import pytest
-from aica import api, reports, store
+from aica import api, masking, reports, store
 from azure.core.exceptions import AzureError, ClientAuthenticationError
 from fastapi.testclient import TestClient
 
+from tests.fakes import FakeLanguage
 from tests.samples import LABELS, make_record
 
 KEY = "ask-microsoft_c-1"
@@ -316,3 +317,123 @@ def test_chat(monkeypatch):
     ):
         assert client.post("/api/chat", json=body).status_code == 422
     assert len(asked) == 1
+
+
+# --- leads ---
+
+
+def add_lead(containers, id, score=40, company="Fabrikam", may_contact=True, **options):
+    add(containers, id, buying=EXTRAS["buying"] | {"score": score, "company": company}, **options)
+    containers["conversations"].items[f"ask-microsoft_{id}", "record"]["may_contact"] = may_contact
+
+
+def test_leads(world):
+    add_lead(world, "low", score=20, company=None)
+    add_lead(world, "high", score=80)
+    high, low = client.get("/api/leads").json()
+    assert high == {
+        "key": "ask-microsoft_high",
+        "company": "Fabrikam",
+        "score": 80,
+        "signals": ["asks_price", "names_date"],
+        "competitors": [],
+        "product": "Azure Kubernetes Service",
+        "ended_at": "2026-12-16T10:00:00+00:00",
+    }
+    assert (low["score"], low["company"]) == (20, None)
+
+
+def test_only_leads_with_consent(world):
+    # The container in memory ignores the conditions of the query, so this tests the check in code
+    add_lead(world, "no-consent", may_contact=False)
+    add_lead(world, "no-score", score=None)
+    add_lead(world, "in-review", status="review")
+    add_lead(world, "removed", status="removed")
+    add(world, "no-interest")
+    assert client.get("/api/leads").json() == []
+
+
+def test_withdrawn_consent_ends_the_lead(world):
+    add_lead(world, "c-2")
+    asyncio.run(store.withdraw_consent("ask-microsoft_c-2"))
+    assert client.get("/api/leads").json() == []
+
+
+# --- ratings ---
+
+ANSWER = {"kind": "answer", "target": "a" * 32, "stars": 2, "question": "Did Dana write?", "answer": "Dana did."}
+ANSWER |= {"conversation_keys": [KEY]}
+
+
+@pytest.fixture
+def language(monkeypatch):
+    language = FakeLanguage({"Dana": "Person"})
+    monkeypatch.setattr(masking, "language", language)
+    return language
+
+
+def rate(**changes):
+    return client.post("/api/ratings", json=ANSWER | changes)
+
+
+def test_rate_a_report(world):
+    rating = {"kind": "report", "target": WEEK, "stars": 4}
+    assert client.post("/api/ratings", json=rating).status_code == 404
+    add_report(world)
+    assert client.get(f"/api/reports/{WEEK}").json()["stars"] is None
+    assert client.post("/api/ratings", json=rating).status_code == 204
+    assert client.get(f"/api/reports/{WEEK}").json()["stars"] == 4
+
+
+def test_rate_an_answer(world, language):
+    assert rate().status_code == 204
+    [saved] = world["ratings"].items.values()
+    assert (saved["question"], saved["answer"]) == ("Did [PERSON] write?", "[PERSON] did.")
+    assert (saved["user_id"], saved["stars"], saved["conversation_keys"]) == ("me", 2, [KEY])
+    client.post(f"/api/conversations/{KEY}/remove")
+    assert not world["ratings"].items
+
+
+def test_rate_an_answer_about_a_removed_conversation(world, language):
+    client.post(f"/api/conversations/{KEY}/remove")
+    assert rate().status_code == 404
+    assert rate(conversation_keys=["ask-microsoft_gone"]).status_code == 404
+    assert not world["ratings"].items
+
+
+def test_rating_that_can_not_be_masked(world, language):
+    language.fails = True
+    found = rate()
+    assert (found.status_code, found.json()["text"]) == (503, api.NOT_SAVED)
+    assert not world["ratings"].items
+
+
+@pytest.mark.parametrize(
+    ("error", "text"), [(AzureError("x"), api.NOT_SAVED), (ClientAuthenticationError("x"), api.NOT_SIGNED_IN)]
+)
+def test_rating_that_can_not_be_saved(world, language, monkeypatch, error, text):
+    async def fail(*args):
+        raise error
+
+    monkeypatch.setattr(store, "save_rating", fail)
+    found = rate()
+    assert (found.status_code, found.json()["text"]) == (503, text)
+
+
+@pytest.mark.parametrize(
+    "wrong",
+    [
+        {"stars": 0},
+        {"stars": 6},
+        {"kind": "other"},
+        {"kind": "report"},  # the target isn't a week
+        {"target": "x"},
+        {"question": ""},
+        {"answer": None},
+        {"conversation_keys": ["no key"]},
+        {"conversation_keys": [KEY] * 16},
+    ],
+)
+def test_wrong_ratings(world, language, wrong):
+    assert rate(**wrong).status_code == 422
+    assert not world["ratings"].items

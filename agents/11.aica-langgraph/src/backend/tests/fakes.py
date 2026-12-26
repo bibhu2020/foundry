@@ -86,6 +86,8 @@ class FakeContainer:
                 continue
             if "@since" in values and item["_ts"] < values["@since"]:
                 continue
+            if "@most_stars" in values and item["stars"] > values["@most_stars"]:
+                continue
             if "@key" in values and values["@key"] not in item["conversation_keys"]:
                 continue
             yield item["id"] if "SELECT VALUE c.id" in query else dict(item)

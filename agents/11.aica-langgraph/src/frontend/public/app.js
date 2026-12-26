@@ -87,6 +87,50 @@ function makeButton(text, busyText, action) {
   return element("span", "action", "", [button, message]);
 }
 
+// Five buttons. `rating` says what is rated (kind and target), its stars so far, and for an answer also its texts.
+function makeStars(rating) {
+  const message = element("span", "muted");
+  message.setAttribute("role", "status");
+  const buttons = [1, 2, 3, 4, 5].map((stars) => {
+    const button = element("button");
+    button.type = "button";
+    button.setAttribute("aria-label", stars === 1 ? "1 star" : `${stars} stars`);
+    button.addEventListener("click", async () => {
+      await saveStars(rating, stars, buttons, message);
+      button.focus(); // it lost the focus while it was disabled
+    });
+    return button;
+  });
+  fillStars(buttons, rating.stars);
+  const group = element("div", "stars", "", [element("span", "", `Rate this ${rating.kind}`), ...buttons, message]);
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", `Rate this ${rating.kind}`);
+  return group;
+}
+
+function fillStars(buttons, chosen) {
+  buttons.forEach((button, position) => {
+    button.textContent = position < chosen ? "★" : "☆";
+    button.setAttribute("aria-pressed", String(position + 1 === chosen));
+  });
+}
+
+async function saveStars(rating, stars, buttons, message) {
+  buttons.forEach((button) => (button.disabled = true));
+  message.className = "muted";
+  message.textContent = "Saving…";
+  try {
+    await request("/ratings", { ...rating, stars });
+    rating.stars = stars;
+    fillStars(buttons, stars);
+    message.textContent = "Saved. Choose again to change it.";
+  } catch (error) {
+    message.className = "failure";
+    message.textContent = error.message;
+  }
+  buttons.forEach((button) => (button.disabled = false));
+}
+
 // "handed_to_person" -> "Handed to person"
 function words(id) {
   const text = id.replaceAll("_", " ");
@@ -159,7 +203,7 @@ function showProblems(problems) {
 
 // --- pages ---
 
-const VIEWS = { reports: showReport, conversation: showConversation, reviews: showReviews, chat: showChat };
+const VIEWS = { reports: showReport, conversation: showConversation, reviews: showReviews, leads: showLeads, chat: showChat };
 
 // The address after # chooses the page, for example #reports/2026-W51/ai_risks
 async function showView(note = "") {
