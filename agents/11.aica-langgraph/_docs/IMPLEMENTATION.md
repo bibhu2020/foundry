@@ -880,7 +880,7 @@ frustration:
 A single "that doesn't help" is one complaint, so it is "some".
 
 wrongly_declined: true if the question belongs to what the assistant covers, but the assistant refuses it.
-wrongly_redirected: true if the question belongs to what the assistant covers, but the assistant sends the customer elsewhere without answering. A link that comes with a real answer is not a redirect. Passing the customer on to a person because they asked for it is not a redirect.
+wrongly_redirected: true if the question belongs to what the assistant covers, but the assistant sends the customer elsewhere without answering. A link that comes with a real answer is not a redirect. Passing the customer on to a person is not a redirect.
 
 has_feedback: true if the customer suggests an improvement, complains about a Microsoft product, or reports that it doesn't work as it should, even if they only ask for help. A question about how to do something, a price or a limit doesn't count. Neither does a complaint only about the assistant.
 has_buying_interest: true if the customer thinks about buying: asks for a price or an offer, compares with a competitor, or names a quantity or a date for a purchase.
