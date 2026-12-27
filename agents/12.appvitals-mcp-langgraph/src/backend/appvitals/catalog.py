@@ -2,11 +2,12 @@
 
 import re
 from dataclasses import dataclass
+from functools import cache
 from pathlib import Path
 
 import yaml
 
-from appvitals.config import SOURCES
+from appvitals.config import DATA_DIR, SOURCES
 
 APP_ID = re.compile(r"^[a-z0-9-]+$")
 CAN_BE_NONE = ("slo", "web")
@@ -30,6 +31,12 @@ class App:
     team: str
     tier: int
     source_ids: dict[str, list[str] | None]  # None: the source doesn't apply
+
+
+@cache
+def get_apps() -> dict[str, App]:
+    """The applications of our catalog. The file is read once."""
+    return load_catalog(DATA_DIR / "catalog.yaml")
 
 
 def load_catalog(path: Path) -> dict[str, App]:

@@ -1,0 +1,22 @@
+# Incidents of the last 30 days, and open ones
+source: icm
+version: 1
+server: http://127.0.0.1:8201/mcp
+schedule: hourly
+tool: search_incidents
+arguments: {created_within_days: 30, include_open: true}
+ids_argument: teams
+records_at: incidents
+next_page_at: next_cursor
+page_argument: cursor
+catalog_id_from: owning_team
+match: exact
+duplicate_key: [id]
+kind: incident
+fields:
+  id: {from: incident_id, convert: text}
+  severity: {from: sev, convert: severity_number}
+  title: {from: title, convert: text}
+  cause: {from: root_cause, convert: text, optional: true}
+  created_at: {from: created, convert: time_utc}
+  mitigated_at: {from: mitigated, convert: time_utc, optional: true}

@@ -1,0 +1,19 @@
+# Open S360 action items
+source: s360
+version: 1
+server: http://127.0.0.1:8204/mcp
+schedule: daily 02:00
+tool: list_action_items
+ids_argument: service_ids
+records_at: items
+next_page_at: next_cursor
+page_argument: cursor
+catalog_id_from: service_id
+match: exact
+duplicate_key: [id]
+kind: action_item
+fields:
+  id: {from: item_id, convert: text}
+  title: {from: title, convert: text}
+  severity: {from: severity, convert: severity_level}
+  due_at: {from: due_date, convert: end_of_day, optional: true}

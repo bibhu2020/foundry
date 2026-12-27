@@ -1,0 +1,22 @@
+# Vulnerabilities that aren't fixed
+source: governance
+version: 1
+server: http://127.0.0.1:8205/mcp
+schedule: daily 02:30
+tool: list_alerts
+ids_argument: repositories
+records_at: alerts
+next_page_at: next_cursor
+page_argument: cursor
+catalog_id_from: repository
+match: exact
+duplicate_key: [repository, cve]
+kind: vulnerability
+fields:
+  id: {from: alert_id, convert: text}
+  repository: {from: repository, convert: text}
+  tool: {from: tool, convert: text}
+  cve: {from: cve, convert: text, optional: true}
+  title: {from: title, convert: text}
+  severity: {from: severity, convert: severity_level}
+  fix_by: {from: fix_deadline, convert: end_of_day, optional: true}

@@ -11,13 +11,20 @@ from azure.cosmos.exceptions import (
 )
 
 from appvitals.clients import cosmos_db
-from appvitals.config import LOCK_MINUTES
+from appvitals.config import KEEP_RUN_DAYS, KEEP_SNAPSHOT_DAYS, KEEP_UNKNOWN_DAYS, LOCK_MINUTES, MAX_UNKNOWN
 
 snapshots = cosmos_db.get_container_client("appvitals-snapshots")
 scores = cosmos_db.get_container_client("appvitals-scores")
 reports = cosmos_db.get_container_client("appvitals-reports")
 state = cosmos_db.get_container_client("appvitals-state")
 feedback = cosmos_db.get_container_client("appvitals-feedback")
+
+# The queries are constants, because simulated/memory.py recognizes them
+LATEST_SNAPSHOT = (
+    "SELECT TOP 1 * FROM c WHERE c.source = @source AND c.status = 'used' AND c.used_from <= @moment "
+    "ORDER BY c.used_from DESC"
+)
+WAITING = "SELECT * FROM c WHERE c.collection = @collection AND c.status = 'waiting'"
 
 OWNER = secrets.token_hex(8)  # new for each start of the program
 lock_until: datetime | None = None  # until when we hold the lock
@@ -38,6 +45,26 @@ async def read_or_none(container, item_id: str, partition_key: str) -> dict | No
         return await container.read_item(item_id, partition_key=partition_key)
     except CosmosResourceNotFoundError:
         return None
+
+
+async def run_query(container, query: str, parameters: dict, partition_key: str | None = None) -> list[dict]:
+    """The items that a query finds, in one partition or in all."""
+    options = {"partition_key": partition_key} if partition_key else {}
+    named = [{"name": f"@{name}", "value": value} for name, value in parameters.items()]
+    return [item async for item in container.query_items(query, parameters=named, **options)]
+
+
+def ttl_until(moment: datetime) -> int | None:
+    """The seconds until an item expires. None if that is over: then it must not be saved."""
+    seconds = int((moment - now()).total_seconds())
+    return seconds if seconds > 0 else None
+
+
+async def save_until(container, item: dict, moment: datetime) -> None:
+    """Save an item that expires at this moment. Cosmos DB counts from the last change, so each save sets the rest."""
+    ttl = ttl_until(moment)
+    if ttl is not None:
+        await container.upsert_item({**item, "ttl": ttl})
 
 
 # --- the lock ---
@@ -98,3 +125,75 @@ async def read_first_day() -> str | None:
     """The date of day 1 of the made-up data, or None if nothing was loaded yet."""
     item = await read_or_none(state, "start", "samples")
     return item["first_day"] if item else None
+
+
+# --- the state of the sources. Saving needs the lock ---
+
+
+async def read_source_state(source: str) -> dict:
+    """What we know about a source. A new one starts empty."""
+    saved = await read_or_none(state, source, "source")
+    if saved:
+        return saved
+    return {
+        "id": source,
+        "scope": "source",
+        "completed_at": None,  # start of the last completed collection, also if its data waited
+        "forced": False,  # due at once, after a doubtful refresh
+        "next_try_at": None,  # after three failed attempts
+        "failure": None,
+        "waiting": None,
+        "rejected": False,  # stale until the next normal collection
+        "apps": {},
+        "errors": [],
+        "missing": [],
+        "incomplete": [],
+    }
+
+
+async def save_source_state(source_state: dict) -> None:
+    """Save the state of a source."""
+    require_lock()
+    await state.upsert_item(source_state)
+
+
+async def save_unknown(source: str, records: list[dict], collected_at: datetime) -> None:
+    """The records that belong to no application. The list is shortened, the count isn't."""
+    require_lock()
+    item = {
+        "id": source,
+        "scope": "unknown",
+        "count": len(records),
+        "records": records[:MAX_UNKNOWN],
+        "collected_at": collected_at.isoformat(),
+    }
+    await save_until(state, item, collected_at + timedelta(days=KEEP_UNKNOWN_DAYS))
+
+
+async def save_run(run_id: str, kind: str, started_at: datetime, details: dict) -> None:
+    """One line of the log."""
+    require_lock()
+    item = {"id": run_id, "scope": "run", "kind": kind, "started_at": started_at.isoformat(), **details}
+    await save_until(state, item, started_at + timedelta(days=KEEP_RUN_DAYS))
+
+
+# --- snapshots. Saving needs the lock ---
+
+
+async def save_snapshot(snapshot: dict) -> None:
+    """Save a snapshot until 90 days after it was collected."""
+    require_lock()
+    collected_at = datetime.fromisoformat(snapshot["collected_at"])
+    await save_until(snapshots, snapshot, collected_at + timedelta(days=KEEP_SNAPSHOT_DAYS))
+
+
+async def latest_snapshot(app_id: str, source: str, moment: datetime) -> dict | None:
+    """The snapshot that was in use at this moment."""
+    parameters = {"source": source, "moment": moment.isoformat()}
+    found = await run_query(snapshots, LATEST_SNAPSHOT, parameters, partition_key=app_id)
+    return found[0] if found else None
+
+
+async def waiting_snapshots(collection: str) -> list[dict]:
+    """The snapshots of a collection that still wait for a decision."""
+    return await run_query(snapshots, WAITING, {"collection": collection})

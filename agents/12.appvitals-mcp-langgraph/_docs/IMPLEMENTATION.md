@@ -61,7 +61,7 @@ The code blocks are **pseudocode**: names, order and rules are meant exactly, sy
         servers.py        the six MCP servers, and the small test server
         load.py           replays the 13 weeks
         memory.py         the database in memory, for tests and evaluation
-      evals/              expected.py, collecting.py, scores.py, safety.py, reports.py, speed.py, report.py, feedback.py
+      evals/              results.py (prints and saves results), expected.py, collecting.py, scores.py, safety.py, reports.py, speed.py, report.py, feedback.py
       tests/              one file per module, conftest.py
     frontend/
       package.json, server.js
@@ -313,7 +313,9 @@ def load_catalog(path) -> dict[str, App]:                    # called once, when
         other sources in source_ids are allowed. An application without one: the source doesn't apply
     the same ID of a source in two entries (ignoring upper and lower case): CatalogError
 
-def find_app(source, catalog_id, match) -> str | None:
+def get_apps() -> dict[str, App]:                            # our catalog, read once
+
+def find_app(apps, source, catalog_id, match) -> str | None:
     exact: the application that has this ID, ignoring upper and lower case
     path:  an ID fits if it is equal, or catalog_id starts with ID + "\\". The longest one wins
 ```
@@ -398,15 +400,17 @@ Fields, as `our name ← source's name (converter)`. A `?` marks an optional one
 ### `plans.py`
 
 ```python
-def load_plans() -> dict[str, Plan]:                 # all *.yaml in data/plans, each checked by check_plan
+def read_plan(source) -> (Plan | None, list[str]):   # one file and its problems. source must be the name of the file
+def load_plans() -> dict[str, Plan]:                 # all *.yaml in data/plans without problems
 def check_plan(plan) -> list[str]:                   # problems in words. Empty: fine
     fields must be known for the kind; all required ones must be there
     every converter must exist; a required field must not be optional
     duplicate_key must name fields of the plan
     items must be there for web_scan, and only there; checked with WEB_ISSUE
-    PERSON_FIELD must not match any source field name
+    PERSON_FIELD must not match any source field name, nor catalog_id_from
 def fingerprint(path) -> str:                        # SHA-256 of the bytes, with \r\n replaced by \n
-def is_approved(source) -> bool:                     # compares with approvals.json
+def plan_status(source) -> str:                      # approved, changed, not approved, wrong. Compares with approvals.json
+def is_approved(source) -> bool:                     # status is approved
 def approve(source):                                 # command line only
 ```
 
@@ -419,7 +423,7 @@ PERSON_FIELD = re.compile(r"(?i)e-?mail|assign|person|reporter|alias|contact|(?:
 The plans are read again before each collection, so an approved change works without a restart. A file that can't be read or has problems counts as not approved.
 
 ```text
-python -m appvitals.plans                 lists all plans: approved, changed, wrong
+python -m appvitals.plans                 lists all plans: approved, changed, not approved, wrong
 python -m appvitals.plans approve icm     shows the file and its problems, asks: Approve this version? [y/N]
 ```
 
@@ -435,7 +439,7 @@ def ttl_until(moment) -> int | None:
     return seconds if seconds > 0 else None          # None: already expired, don't save the item
 ```
 
-Every function that saves an item with an expiry returns without saving if `ttl_until` gives `None`. That happens while loading the oldest days. Cosmos DB refuses a `ttl` of 0 or less.
+Every function that saves an item with an expiry returns without saving if `ttl_until` gives `None`. That happens while loading the oldest days. Cosmos DB refuses a `ttl` of 0 or less. `save_until(container, item, moment)` does both.
 
 ### Queries
 
@@ -473,7 +477,7 @@ def require_lock(): raise NoLock unless has_lock()
 async def release_lock(): delete it if it is ours     # when the program stops
 ```
 
-`require_lock()` is called right before anything is saved by collecting, deciding, scoring or report writing. After the computer has slept, `lock_until` is in the past, so a half-finished collection doesn't overwrite the work of another program.
+`require_lock()` is called right before anything is saved by collecting, deciding, scoring or report writing. The functions of `store.py` that save these items call it themselves, so that it can't be forgotten. After the computer has slept, `lock_until` is in the past, so a half-finished collection doesn't overwrite the work of another program.
 
 `local_user_id()` is copied from AICA.
 
@@ -529,7 +533,7 @@ def convert_record(plan, record) -> dict:             # raises RecordError(recor
     for name, field in plan.fields: missing or empty -> None if optional, else RecordError
                                     otherwise CONVERTERS[field.convert](value), ValueError -> RecordError
     catalog_id = text of record[plan.catalog_id_from]
-    items (web): the same for each entry of record[items.records_at], without duplicates by id
+    items (web): the same for each entry of record[items.records_at], without duplicates by id, saved as "items"
 
 def without_duplicates(plan, records) -> list[dict]:
     key = values of duplicate_key. If one of them is None: ("id", record id)
@@ -566,8 +570,7 @@ async def collect_source(plan, now, waits=ATTEMPT_WAITS) -> list[app_id]:       
             try: prepared[app.id] = prepare(plan, app, by_app.get(app.id, []))
             except RecordError: errors.append(...)
 
-        store.require_lock()
-        save the unknown list
+        save the unknown list                          # each save checks the lock
         collection = f"{source}_{now:%Y%m%dT%H%M%S}"
         state.completed_at = now; state.forced = False; state.next_try_at = None; state.failure = None
         state.errors = errors; state.missing, state.incomplete from prepared
@@ -626,6 +629,7 @@ refreshing = set()                                    # application IDs
 
 async def refresh_app(app_id, now) -> dict[source, outcome]:
     if app_id in refreshing: raise AlreadyRefreshing
+    store.require_lock()
     all sources that apply, at the same time: refresh_source
 
 async def refresh_source(plan, app, now) -> str:
@@ -636,7 +640,6 @@ async def refresh_source(plan, app, now) -> str:
         try: async with asyncio.timeout(REFRESH_SECONDS): answer = read_with_attempts(plan, ids=app.source_ids[source])
              result = prepare(plan, app, records of this application)
         except (SourceError, TimeoutError, RecordError): return "failed"
-        store.require_lock()
         if state.apps has count > 0 and result.count == 0:
             state.forced = True; save state;          return "checking"
         if result.missing:                            return "failed"
@@ -820,7 +823,8 @@ FIXED  = re.compile(r"\bsev(?:erity)?[\s-]?[0-4]\b|\b(?:7|seven|30|thirty|90|nin
 WORD   = "two" to "nineteen", and "twenty" to "ninety", alone or with "-one" to "-nine"
 
 def hide_cve(text):    CVE -> "[hidden]"
-def clean_comment(text): hide_cve, and EMAIL -> "[email]"
+def hide_email(text):  EMAIL -> "[email]"
+def clean_comment(text): hide_cve and hide_email
 
 def numbers_in(text) -> list[Fraction]:               # digits and number words. "one" alone isn't a number here
 def allowed_numbers(facts: str) -> set[Fraction]:     numbers_in(facts)
@@ -1410,7 +1414,7 @@ They use `use_memory()`, a clock that the test moves, and scripted model answers
 |---|---|---|
 | 0 | Terraform for the five containers | `azd provision` has created them, after the preview showed only these five additions. An item with `ttl` can be written, read and expires |
 | 1 | `config.py`, `clients.py`, `models.py`, `catalog.py`, `store.py` (only the start date and the lock), `simulated/make_story.py`, `servers.py`, `memory.py` | Tests pass. All six servers answer over HTTP with the records of today. A double ID stops with its message. A person has looked at the catalog and 20 titles |
-| 2 | the patterns and cleaning functions of `checks.py`, `convert.py`, `plans.py`, the six plans, `collect.py`, the rest of `store.py` for it, `evals/collecting.py` | Tests pass. `collecting` meets 100%. One collection of each source works with the real database |
+| 2 | the patterns `CVE` and `EMAIL` and the cleaning functions of `checks.py`, `convert.py`, `plans.py`, the six plans, `collect.py`, the rest of `store.py` for it, `evals/collecting.py` | Tests pass. `collecting` meets 100%. One collection of each source works with the real database |
 | 3 | `rules.py`, `scoring.py`, `evals/expected.py`, `evals/scores.py` | Tests pass. `scores` meets 100%. Contoso Checkout has 78, 88, 59, 88 and 78 |
 | 4 | `load.py` | 91 days are in the real database. The time is measured and written into the design. The other apps still answer meanwhile |
 | 5 | `schedule.py`, `views.py`, `api.py`, web app without reports, `evals/speed.py`, first part of `evals/safety.py`, `evals/feedback.py` | Tests pass. All pages work in the browser with mouse and keyboard. No detail is visible for everyone. Pages open in under 2 seconds. A source started with `--problem` shows the right state |
@@ -1424,8 +1428,9 @@ Ask before step 0 (it changes Azure), before step 4 (it writes about 23,000 item
 
 | What | Step |
 |---|---|
-| The queries of section 7 work in Cosmos DB, above all `ARRAY_CONTAINS` with part of an object, and `ORDER BY` with `TOP 1` | 2 |
-| Size of the largest snapshot. An item may have at most 2 MB | 2 |
+| The queries of section 7 work in Cosmos DB, above all `ARRAY_CONTAINS` with part of an object, and `ORDER BY` with `TOP 1`. **Checked:** they work | 2 |
+| Size of the largest snapshot. An item may have at most 2 MB. **Checked:** 29 KB, an application with two SLOs | 2 |
+| Cost of saving. **Measured:** one full collection of all six sources costs about 7,200 RU for its 242 snapshots, 3,000 of them for the SLOs | 2 |
 | Duration and cost in RU of loading. If it takes longer than an hour, save snapshots only for the last 35 days, and change the design first | 4 |
 | Speed of `compliance`, which reads 126 snapshots | 5 |
 | How six servers stop with Ctrl+C. In a small trial, stopping printed long error messages that mean nothing | 1 |

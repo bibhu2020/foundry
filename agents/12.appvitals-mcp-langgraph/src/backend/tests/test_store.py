@@ -112,3 +112,47 @@ def test_first_day(containers):
     assert asyncio.run(store.read_first_day()) is None
     asyncio.run(containers["state"].create_item({"id": "start", "scope": "samples", "first_day": "2026-09-28"}))
     assert asyncio.run(store.read_first_day()) == "2026-09-28"
+
+
+# --- expiry ---
+
+
+def snapshot(collected_at):
+    return {"id": "icm_1", "app_id": "a", "source": "icm", "status": "used", "collected_at": collected_at.isoformat()}
+
+
+def test_ttl_is_what_is_left(containers, clock):
+    asyncio.run(store.take_lock())
+    asyncio.run(store.save_snapshot(snapshot(clock.time - timedelta(days=80))))
+    assert containers["snapshots"].items["a", "icm_1"]["ttl"] == 10 * 24 * 3600
+
+
+def test_expired_items_are_not_saved(containers, clock):
+    asyncio.run(store.take_lock())
+    asyncio.run(store.save_snapshot(snapshot(clock.time - timedelta(days=90))))
+    asyncio.run(store.save_snapshot(snapshot(clock.time - timedelta(days=200))))
+    assert containers["snapshots"].items == {}
+
+
+def test_unknown_list_is_cut(containers, clock):
+    asyncio.run(store.take_lock())
+    asyncio.run(store.save_unknown("icm", [{"id": number} for number in range(300)], clock.time))
+    item = containers["state"].items["unknown", "icm"]
+    assert (item["count"], len(item["records"])) == (300, 200)
+
+
+def test_nothing_is_saved_without_the_lock(containers, clock):
+    for save in (
+        store.save_snapshot(snapshot(clock.time)),
+        store.save_source_state({"id": "icm", "scope": "source"}),
+        store.save_unknown("icm", [], clock.time),
+        store.save_run("icm_1", "collection", clock.time, {}),
+    ):
+        with pytest.raises(store.NoLock):
+            asyncio.run(save)
+    assert containers["state"].items == {}
+
+
+def test_unknown_query(containers):
+    with pytest.raises(KeyError):
+        asyncio.run(store.run_query(containers["state"], "SELECT 1", {}))

@@ -1,0 +1,25 @@
+# The latest scan of each website
+source: web
+version: 1
+server: http://127.0.0.1:8206/mcp
+schedule: daily 03:00
+tool: get_latest_scans
+ids_argument: properties
+records_at: scans
+next_page_at: next_cursor
+page_argument: cursor
+catalog_id_from: property
+match: exact
+duplicate_key: [id]
+kind: web_scan
+fields:
+  id: {from: property, convert: text}
+  scanned_on: {from: scan_date, convert: day}
+items:
+  records_at: issues
+  fields:
+    id: {from: issue_id, convert: text}
+    type: {from: type, convert: text}
+    severity: {from: severity, convert: severity_level}
+    title: {from: title, convert: text}
+    first_seen: {from: first_seen, convert: day}
