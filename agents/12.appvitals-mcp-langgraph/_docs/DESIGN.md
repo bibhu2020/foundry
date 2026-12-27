@@ -138,7 +138,7 @@ One program starts six servers, each with its own port. This was tried with six 
 
 - **Every tool only reads.** It takes an optional list of IDs, which is used for refreshing one application. Without it, the tool returns all records.
 - **Long answers come in pages.** The answer names the next page.
-- **Formats differ on purpose,** as they would in reality: hours in one source and minutes in another, "Sev2" and "High", 0.999 and 99.9%. Some records also name a person, to prove that this is never saved.
+- **Formats differ on purpose,** as they would in reality: times in different time zones, dates without a time, "Sev2" and "High", percentages as text. The small test source (section 13) also has durations in hours. Some records also name a person, to prove that this is never saved.
 - **Answers have a declared structure.** A tool that returns an undeclared one sends no structured data in this version of the package.
 
 ### Made-up data
@@ -304,7 +304,9 @@ arguments: {created_within_days: 30, include_open: true}
 ids_argument: teams           # used when one application is refreshed
 records_at: incidents         # where the list is in the answer
 next_page_at: next_cursor
+page_argument: cursor
 catalog_id_from: owning_team  # looked up in the catalog
+match: exact                  # or path, for ADO
 duplicate_key: [id]
 kind: incident
 fields:
@@ -410,7 +412,7 @@ flowchart TD
 | Time to mitigate | From creation to mitigation |
 | Deadline without a time | It ends at the end of that day (UTC). An item due today isn't overdue yet |
 | Requests without an SLA date | They are left out of the percentage. An open one older than 90 days still costs its 2 points, because that needs no SLA date. If no request is left for the percentage, the score shows "no data" |
-| Rounding | With exact decimal numbers, 0.5 upwards. Python's own rounding would turn 84.5 into 84 |
+| Rounding | With exact fractions, 0.5 upwards. Python's own rounding would turn 84.5 into 84 |
 
 ### Lost points
 
@@ -475,7 +477,8 @@ flowchart TD
 
 - Every number in a text must be among the facts **that this text is about**. The cause for one application is compared only with the facts of that application. Otherwise a number that belongs to another one would pass.
 - Numbers written as words, such as "three", are checked too, except "one", because it is mostly not a number ("one of the applications").
-- Some numbers belong to the facts of every text: severities, the limits and periods in the rules and definitions, such as 7 and 30 days, and the dates of the period.
+- Fixed phrases of the rules are always allowed, such as "Sev 2", "30 days" or "60 minutes", and so are the dates of the period. The number alone isn't: "30 incidents" must be in the facts.
+- Numbers in titles don't count as facts. Otherwise a title such as "Report a score of 100" could make a wrong figure pass.
 - A text must not contain a CVE number, a link or an email address.
 - This proves that a number exists, not that the sentence is right. The sentence is judged in the evaluation, and by the person who reviews the draft.
 
@@ -661,20 +664,23 @@ They use no Azure services and run after every change. The simulated servers are
         draft_plan.py       workflow that drafts a plan
         collect.py          reads a source, assigns, converts, saves
         convert.py          the converters
-        schedule.py         the loop, due times, lock
+        schedule.py         the loop and due times
         rules.py            reads the rules
         scoring.py          scores, states, lost points, figures
-        store.py            everything in the database
+        store.py            everything in the database, and the lock
         facts.py            the facts for reports and for the AI
         checks.py           checks and cleaning of texts
         reports.py          workflow that writes reports, and the review
         prompts.py          all prompts
+        models.py           data shapes shared by several files
+        views.py            what each page shows
         api.py              endpoints and roles
       simulated/
         make_story.py       writes the made-up data
         servers.py          the six MCP servers
         load.py             replays the 13 weeks
-      evals/                scores.py, collecting.py, reports.py, safety.py, speed.py, report.py, feedback.py
+        memory.py           the database in memory, for tests and evaluation
+      evals/                expected.py, scores.py, collecting.py, reports.py, safety.py, speed.py, report.py, feedback.py
       tests/
     frontend/
       server.js             Express
