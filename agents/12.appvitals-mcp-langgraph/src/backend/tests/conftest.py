@@ -14,7 +14,7 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from appvitals import api, collect, schedule, scoring, store, views
+from appvitals import api, collect, facts, reports, schedule, scoring, store, views
 from appvitals.catalog import App
 from simulated.memory import use_memory
 
@@ -53,11 +53,12 @@ def two_apps(containers, clock, monkeypatch):
         source_ids = {source: [f"{app_id}-{source}"] for source in ("icm", "slo", "ado", "s360", "governance", "web")}
         apps[app_id] = App(app_id, app_id.upper(), "Org", "Team", 1, source_ids)
     apps["b"].source_ids["web"] = None
-    for module in (api, collect, schedule, scoring, views):
+    for module in (api, collect, facts, reports, schedule, scoring, views):
         monkeypatch.setattr(module, "get_apps", lambda: apps)
     monkeypatch.setattr(views, "cache", {})
     monkeypatch.setattr(schedule, "tasks", {})
     monkeypatch.setattr(schedule, "last_day", None)
+    monkeypatch.setattr(schedule, "reports_started_at", None)
     monkeypatch.setattr(scoring, "last_statuses", {})
     monkeypatch.setattr(collect, "source_locks", defaultdict(asyncio.Lock))
     monkeypatch.setattr(collect, "refreshing", set())

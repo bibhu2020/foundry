@@ -283,10 +283,56 @@ async def save_result(result: dict, now: datetime) -> None:
     await save_until(scores, result, months_later(now, KEEP_RESULT_MONTHS))
 
 
-async def results_between(app_id: str, first: str, last: str) -> list[dict]:
-    """The results of one application from one day to another, oldest first."""
+async def results_between(app_id: str | None, first: str, last: str) -> list[dict]:
+    """The results of one application from one day to another, oldest first. Without an application: of all."""
     found = await run_query(scores, RESULTS_BETWEEN, {"first": first, "last": last}, partition_key=app_id)
     return sorted(found, key=lambda result: result["id"])
+
+
+# --- reports ---
+
+
+async def list_reports() -> list[dict]:
+    """All versions of all reports, newest period first."""
+    found = await run_query(reports, ALL_ITEMS, {})
+    return sorted(found, key=lambda report: (report["period"], report["id"]), reverse=True)
+
+
+async def read_report(period: str, report_id: str) -> dict | None:
+    """One version of a report."""
+    return await read_or_none(reports, report_id, period)
+
+
+async def create_report(report: dict) -> bool:
+    """Save a new version. False if it exists already."""
+    try:
+        await reports.create_item(report)
+    except CosmosResourceExistsError:
+        return False
+    return True
+
+
+async def replace_report(report: dict, etag: str) -> bool:
+    """Save a changed report. False if someone else has changed it since this etag was read."""
+    try:
+        await reports.replace_item(report["id"], report, etag=etag, match_condition=MatchConditions.IfNotModified)
+    except (CosmosAccessConditionFailedError, CosmosResourceNotFoundError):
+        return False
+    return True
+
+
+async def read_attempt(period: str, name: str) -> dict:
+    """How often writing a report has failed, and when it may be tried again."""
+    empty = {"attempts": 0, "next_try_at": None}
+    return await read_or_none(state, f"{period}_{name}", "report_attempt") or empty
+
+
+async def save_attempt(period: str, name: str, attempts: int, next_try_at: datetime) -> None:
+    """Remember a failed attempt."""
+    require_lock()
+    item = {"id": f"{period}_{name}", "scope": "report_attempt", "attempts": attempts}
+    item["next_try_at"] = next_try_at.isoformat()
+    await save_until(state, item, next_try_at + timedelta(days=KEEP_RUN_DAYS))
 
 
 # --- what the pages need ---
@@ -320,3 +366,9 @@ async def save_feedback(item: dict, moment: datetime) -> None:
     """Save stars or a reported score. This needs no lock."""
     item = {**item, "at": moment.isoformat()}
     await save_until(feedback, item, months_later(moment, KEEP_RESULT_MONTHS))
+
+
+async def read_stars(user_id: str, period: str, report_id: str) -> int | None:
+    """The stars that this user gave a report."""
+    item = await read_or_none(feedback, f"stars_{period}_{report_id}", user_id)
+    return item["stars"] if item else None

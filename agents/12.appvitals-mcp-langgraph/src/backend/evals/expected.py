@@ -7,6 +7,7 @@ The history is the one of loading: each source is read once a day at 23:30, and 
 """
 
 import json
+from collections.abc import Iterable
 from datetime import date, timedelta
 from fractions import Fraction
 from pathlib import Path
@@ -30,12 +31,12 @@ REJECTED_DAYS = {(problem["source"], problem["day"]) for problem in STORY["probl
 # --- the history of one application ---
 
 
-def expected_history(entry: dict, last_day: int) -> dict[int, dict]:
-    """The expected result of each day."""
+def expected_history(entry: dict, days: Iterable[int]) -> dict[int, dict]:
+    """The expected result of each day on which the sources are read."""
     read_days = {}  # source -> the last day on which it was read for this application
     results = {}
     scores = {}
-    for day in range(1, last_day + 1):
+    for day in days:
         for source, ids in entry["source_ids"].items():
             if ids != "none" and is_readable(source, ids, day):
                 read_days[source] = day

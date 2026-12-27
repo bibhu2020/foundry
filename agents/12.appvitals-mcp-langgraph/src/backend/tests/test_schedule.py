@@ -4,7 +4,7 @@ import asyncio
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from appvitals import schedule, scoring, store, views
+from appvitals import reports, schedule, scoring, store, views
 from appvitals.plans import load_plans
 
 PLANS = load_plans()
@@ -67,7 +67,7 @@ def test_after_a_failure_it_waits():
 @pytest.fixture
 def calls(two_apps, monkeypatch):
     """Collecting and calculating only write down that they were called."""
-    calls = {"collected": [], "calculated": []}
+    calls = {"collected": [], "calculated": [], "reports": []}
 
     async def collect_source(plan, now):
         calls["collected"].append(plan.source)
@@ -76,8 +76,12 @@ def calls(two_apps, monkeypatch):
     async def update_results(app_ids, now):
         calls["calculated"].append(sorted(app_ids))
 
+    async def write_due_reports(now):
+        calls["reports"].append(now)
+
     monkeypatch.setattr(schedule, "collect_source", collect_source)
     monkeypatch.setattr(scoring, "update_results", update_results)
+    monkeypatch.setattr(reports, "write_due_reports", write_due_reports)
     return calls
 
 
@@ -100,7 +104,7 @@ def test_no_lock_no_work(calls, containers, clock):
         await schedule.tick(clock.time)
 
     asyncio.run(run())
-    assert calls == {"collected": [], "calculated": []}
+    assert calls == {"collected": [], "calculated": [], "reports": []}
     assert schedule.tasks == {}
 
 
@@ -154,6 +158,25 @@ def test_one_failing_source_does_not_stop_the_others(calls, clock, monkeypatch, 
     assert title not in caplog.text
 
 
+def test_reports_once_an_hour(calls, clock):
+    async def run():
+        for minutes in (0, 1, 59, 60):
+            await store.take_lock()
+            await tick_and_wait(clock.time + timedelta(minutes=minutes))
+
+    asyncio.run(run())
+    assert calls["reports"] == [clock.time, clock.time + timedelta(hours=1)]
+
+
+def test_failing_reports_do_not_stop_the_loop(calls, clock, monkeypatch, caplog):
+    async def fail(now):
+        raise ConnectionError
+
+    monkeypatch.setattr(reports, "write_due_reports", fail)
+    asyncio.run(tick_and_wait(clock.time))
+    assert "ConnectionError" in caplog.text
+
+
 def test_loop_goes_on_after_an_error(monkeypatch, clock):
     ticks = []
 
@@ -202,6 +225,7 @@ async def read_icm(clock, apps=("a", "b")):
 
 
 def test_source_becomes_stale_and_comes_back_unchanged(two_apps, clock, monkeypatch):
+    monkeypatch.setattr(schedule, "write_reports", lambda now: asyncio.sleep(0))
     monkeypatch.setattr(schedule, "is_due", lambda *_: False)
     for app in two_apps.values():
         for source in ("slo", "ado", "s360", "governance", "web"):

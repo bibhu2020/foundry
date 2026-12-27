@@ -5,7 +5,7 @@ import logging
 import traceback
 from datetime import datetime, time, timedelta
 
-from appvitals import scoring, store, views
+from appvitals import reports, scoring, store, views
 from appvitals.catalog import get_apps
 from appvitals.collect import collect_source
 from appvitals.config import TICK_SECONDS
@@ -14,8 +14,11 @@ from appvitals.plans import load_plans
 
 log = logging.getLogger("appvitals")
 
-tasks = {}  # source -> its running or last collection
+tasks = {}  # source, or "reports" -> its running or last task
 last_day = None  # the UTC day of the last tick
+reports_started_at = None  # when missing reports were last looked for
+
+REPORT_INTERVAL = timedelta(hours=1)
 
 
 def latest_slot(schedule: str, now: datetime) -> datetime:
@@ -40,7 +43,7 @@ def is_due(state: dict, plan: Plan, now: datetime) -> bool:
 
 async def tick(now: datetime) -> None:
     """What happens every minute. Another program may hold the lock: then nothing."""
-    global last_day
+    global last_day, reports_started_at
     if not await store.take_lock():
         return
     plans = load_plans()
@@ -55,6 +58,11 @@ async def tick(now: datetime) -> None:
         last_day = now.date()
     else:
         await update_results(scoring.changed_statuses(states, plans, now), now)
+
+    is_writing = "reports" in tasks and not tasks["reports"].done()
+    if not is_writing and (reports_started_at is None or now - reports_started_at >= REPORT_INTERVAL):
+        reports_started_at = now
+        tasks["reports"] = asyncio.create_task(write_reports(now))
 
 
 async def update_results(app_ids: list[str], now: datetime) -> None:
@@ -72,6 +80,14 @@ async def collect_and_score(plan: Plan, now: datetime) -> None:
         views.clear_cache()  # data quality has changed in any case
         log.info("%s: %d applications with new data", plan.source, len(changed))
     except Exception as error:  # noqa: BLE001 - one source must never stop the others
+        log_error(error)
+
+
+async def write_reports(now: datetime) -> None:
+    """Write missing reports in the background."""
+    try:
+        await reports.write_due_reports(now)
+    except Exception as error:  # noqa: BLE001 - the next hour tries again
         log_error(error)
 
 

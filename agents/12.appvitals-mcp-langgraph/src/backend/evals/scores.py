@@ -233,7 +233,7 @@ async def run() -> bool:
     results = Results("scores")
     check_by_hand(results)
     found = await replay()
-    wanted = {entry["id"]: expected.expected_history(entry, LAST_DAY) for entry in expected.CATALOG}
+    wanted = {entry["id"]: expected.expected_history(entry, range(1, LAST_DAY + 1)) for entry in expected.CATALOG}
     compare_history(results, found, wanted)
     compare_lost_points(results, found, wanted)
     check_contoso(results, found)

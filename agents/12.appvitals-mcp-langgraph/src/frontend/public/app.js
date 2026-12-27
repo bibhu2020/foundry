@@ -223,6 +223,7 @@ const VIEWS = {
   compliance: showCompliance,
   changes: showChanges,
   quality: showQuality,
+  reports: showReports,
 };
 
 // "#/app/live-chat?tier=1" -> its parts and its filters

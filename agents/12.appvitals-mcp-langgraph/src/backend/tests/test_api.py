@@ -5,7 +5,9 @@ import logging
 from datetime import timedelta
 
 import pytest
-from appvitals import api, collect, schedule, store
+from appvitals import api, collect, reports, schedule, store
+from appvitals.clients import Usage
+from appvitals.facts import read_period
 from azure.core.exceptions import ClientAuthenticationError, ServiceRequestError
 from fastapi.testclient import TestClient
 
@@ -265,3 +267,90 @@ def test_starts_the_loop_and_releases_the_lock(filled, monkeypatch):
         started.get("/api/me")
     assert done == ["started", "closed"]
     assert not store.has_lock()
+
+
+# --- reports ---
+
+REPORT = "/api/reports/2026-W52/weekly_org_v1"
+
+
+@pytest.fixture
+def report(filled, signed_in, clock, monkeypatch):
+    """A draft without texts of the AI. Returns its current etag."""
+
+    async def write_texts(period, facts):
+        return {"summary": "All is fine.", "cause:a": None, "cause:b": None}, Usage()
+
+    monkeypatch.setattr(reports, "write_texts", write_texts)
+    asyncio.run(reports.create_report(read_period("2026-W52"), "Org", clock.time))
+    return lambda: client.get(REPORT).json()["etag"]
+
+
+def test_list_and_open_report(report):
+    [listed] = client.get("/api/reports").json()
+    assert (listed["id"], listed["status"]) == ("weekly_org_v1", "draft")
+    assert "facts" not in listed
+    shown = client.get(REPORT)
+    assert shown.json()["stars"] is None
+    assert "GA-1" not in shown.text
+    assert "a-secret-repo" not in shown.text
+
+
+@pytest.mark.parametrize(
+    ("path", "status"),
+    [
+        ("2026-W52/weekly_org_v9", 404),
+        ("2026-52x/weekly_org_v1", 422),
+        ("2026-W52/daily_org_v1", 422),
+        ("2026-W52/weekly_org", 422),
+    ],
+)
+def test_unknown_report(report, path, status):
+    assert client.get(f"/api/reports/{path}").status_code == status
+
+
+def test_review(report):
+    saved = client.post(f"{REPORT}/texts", json={"etag": report(), "texts": {"summary": "Better."}})
+    assert saved.json()["texts"][0]["text"] == "Better."
+    approved = client.post(f"{REPORT}/approve", json={"etag": saved.json()["etag"]}).json()
+    assert approved["status"] == "approved"
+    again = client.post(f"{REPORT}/approve", json={"etag": approved["etag"]})
+    assert (again.status_code, text_of(again)) == (409, "This isn't possible, because the report is approved.")
+    assert client.post(f"{REPORT}/stars", json={"stars": 4}).status_code == 204
+    assert client.post(f"{REPORT}/stars", json={"stars": 2}).status_code == 204
+    assert client.get(REPORT).json()["stars"] == 2
+    withdrawn = client.post(f"{REPORT}/withdraw", json={"etag": approved["etag"], "reason": "A mistake"}).json()
+    assert withdrawn["withdrawn_reason"] == "A mistake"
+    corrected = client.post(f"{REPORT}/correct", json={}).json()
+    assert (corrected["id"], corrected["status"]) == ("weekly_org_v2", "draft")
+    assert [item["status"] for item in client.get("/api/reports").json()] == ["draft", "withdrawn"]
+
+
+def test_report_messages(report):
+    old = report()
+    wrong = client.post(f"{REPORT}/texts", json={"etag": old, "texts": {"summary": "12345 incidents"}})
+    assert (wrong.status_code, text_of(wrong)) == (422, "Summary: The number 12345 is not in the facts.")
+    client.post(f"{REPORT}/texts", json={"etag": old, "texts": {"summary": "Better."}})
+    changed = client.post(f"{REPORT}/approve", json={"etag": old})
+    assert (changed.status_code, text_of(changed)) == (409, api.REPORT_CHANGED)
+    stars = client.post(f"{REPORT}/stars", json={"stars": 5})
+    assert (stars.status_code, text_of(stars)) == (409, "This isn't possible, because the report is draft.")
+
+
+def test_report_refuses(report):
+    etag = report()
+    for action, body in (
+        ("texts", {"etag": etag, "texts": {}, "facts": {}}),  # figures can't be changed
+        ("approve", {}),
+        ("withdraw", {"etag": etag, "reason": ""}),
+        ("withdraw", {"etag": etag, "reason": "x" * 501}),
+        ("stars", {"stars": 6}),
+        ("stars", {"stars": 0}),
+        ("correct", {"etag": etag}),
+    ):
+        assert client.post(f"{REPORT}/{action}", json=body).status_code == 422
+
+
+def test_replaced_reports_are_not_listed(report, containers):
+    containers["reports"].items["2026-W52", "weekly_org_v1"]["status"] = "replaced"
+    assert client.get("/api/reports").json() == []

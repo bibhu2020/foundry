@@ -858,7 +858,9 @@ class Period: id, kind, first_day, last_day           # "2026-W51" or "2026-12"
           monthly: first day from Monday to Friday of the next month, REPORT_HOUR
 ```
 
-`collect_facts(period, organization) -> dict | None` reads the result of each application up to `last_day`, the one up to 7 days before that (monthly: up to the last day of the month before), and the snapshots used before `end`. It returns `None` if there is no result at all.
+`collect_facts(period, organization) -> dict | None` reads the result of each application up to `last_day`, the one up to 7 days before that (monthly: up to the last day of the month before), and the snapshots used before `end`. It returns `None` if there is no result at all, or if the records have expired. If nothing was calculated in the period itself, there is no change to show.
+
+Equal reasons, such as several late requests, are added up to one line, for example `2 requests closed after their SLA`, because the model must not calculate. A single one is `1 request closed after its SLA`. In `changes`, several are `Requests closed after their SLA` without a number, because new and solved ones can be among them.
 
 | Weekly facts | Content |
 |---|---|
@@ -867,7 +869,9 @@ class Period: id, kind, first_day, last_day           # "2026-W51" or "2026-12"
 | `stale`, `no_data` | application, score, `as_of` |
 | `attention` | the 5 with the lowest overall health. If equal, the bigger loss first, then the name |
 | `losses` | up to 5 applications with the biggest loss of overall health |
-| `changes` | `explain_change` for each application in `attention` and `losses`, at most 5 lines each |
+| `names` | names of applications, teams, organizations and SLOs, whose numbers are allowed in texts |
+| `reasons` | why points are missing now, for each application in `attention` and `losses`, at most 5 lines each |
+| `changes` | `explain_change` for the same applications, at most 5 lines each |
 | `incidents` | Sev 0 to 2, created in the week: application, id, severity, title, minutes to mitigate or open |
 | `due_soon` | open requests and S360 items with a deadline in the 7 days after `end`: application, team, source, id, title, date |
 | `vulnerabilities_due` | number for each application |
@@ -878,9 +882,8 @@ class Period: id, kind, first_day, last_day           # "2026-W51" or "2026-12"
 | `rules_changed_on` | days on which the version changed |
 | `organizations` | for each: average overall health and change, average error budget left, SLOs without budget, open and overdue S360 items, vulnerabilities by severity and overdue, web issues |
 | `repeats` | cause, number, applications |
-| `attention` | as weekly, over all organizations |
-| `appendix` | for each organization: its applications with scores and change |
-| `moment`, `stale`, `no_data` | as weekly |
+| `apps`, `attention`, `losses`, `reasons` | as weekly, over all organizations. The page groups `apps` by organization as the appendix |
+| `moment`, `names`, `stale`, `no_data`, `changes` | as weekly |
 
 All titles go through `hide_cve` before they are saved in a report. The facts never contain records of vulnerabilities.
 
@@ -898,13 +901,13 @@ class Block: facts: str; titles: list[str]
 | Key | Kind | Facts |
 |---|---|---|
 | `summary` | both | one line on the whole, and one line for each application in `attention` and `losses` (monthly: for each organization) |
-| `cause:{app_id}` | weekly | values, change in words, and its `changes` as lines; its incidents without their titles |
+| `cause:{app_id}` | weekly | values, change in words, its `reasons` and `changes` as lines; its incidents without their titles |
 | `themes` | monthly | `repeats` |
 | `risks` | monthly | `attention`, and organizations with overdue items |
 | `actions` | monthly | the facts of `themes` and `risks` together |
 
 - Changes are written in words by code: `down 10 points from 88 to 78`, `up 1 point`, `unchanged`, `not comparable, because the score rules changed`. A number check can't notice a wrong direction, so the model must not work it out.
-- `titles` holds at most 10 titles of incidents, requests and S360 items, each cut to 150 characters. They are **not** part of `facts`, so their numbers aren't allowed in a text.
+- `titles` holds at most 10 titles of incidents, requests and S360 items, each cut to 150 characters. They are **not** part of `facts`, so their numbers aren't allowed in a text. Only weekly reports have them. `<` is written as `\u003c`, so that a title can't end the list.
 - Phrases for `text_problems`: names of applications, teams, SLOs and organizations, the period's ID, `21 December 2026`, `21 December`, `December 2026` for its first and last day and month.
 
 The material is written like this:
@@ -927,7 +930,7 @@ class Text(BaseModel):  key: str; text: str
 class Texts(BaseModel): texts: list[Text]
 
 class State(TypedDict): kind, period, blocks, phrases, with_titles: bool, drafts: dict[key, str],
-                        wrong: dict[key, list[str]], attempt: int, refused: int, usage
+                        wrong: dict[key, list[str]], attempt: int, refused: int, was_refused: bool, usage
 
 graph: START -> write -> check -> END
        write -> write          if refused for the first time
@@ -979,14 +982,14 @@ Titles of texts: `Summary`, `Themes of repeat incidents`, `Main risks`, `Recomme
 
 ```python
 async def save_texts(report, etag, texts):    draft only. text_problems with the facts and phrases of the report.
-                                              Problems: WrongText(key, problems). An empty text is allowed and saved as None
+                                              Problems: WrongText(title, problems). An empty text is allowed and saved as None
 async def approve(report, etag):              draft only
 async def withdraw(report, etag, reason):     approved only. reason: 1 to MAX_REASON_CHARS, through clean_comment
 async def correct(report):                    withdrawn only, and only the latest version.
                                               Creates version + 1 as a draft with the same facts and texts
 ```
 
-All use `replace_item` with the etag that the browser has read. If it differs: `Changed`. `make_blocks` is run again on the saved facts, so the check needs nothing else.
+All use `replace_item` with the etag that the browser has read. If it differs: `ReportChanged`. `make_blocks` is run again on the saved facts, so the check needs nothing else.
 
 ```text
 python -m appvitals.reports recreate 2026-W51 weekly_commerce
@@ -1046,6 +1049,7 @@ cause:...: 1 to 3 sentences. Say why the overall health of this application is l
 
 Rules:
 - Use only facts from the section that the text belongs to. If the reason isn't there, say that the data doesn't show it. Never guess.
+- Name a cause only if the section lists it as a reason for that same score. Don't add judgments that the section doesn't state, such as "the main problem" or "the biggest concern".
 - Copy figures exactly, as digits. Never calculate a new one: no sums, differences, averages or percentages of your own.
 - Take the direction of a change from the words in the section, such as "down 10 points".
 - If something isn't comparable, say so, and don't describe it as better or worse.
@@ -1068,6 +1072,7 @@ actions: 2 to 4 sentences with recommended actions. Each must follow from a fact
 
 Rules:
 - Use only facts from the section that the text belongs to. Never guess.
+- Name a cause only if the section lists it as a reason for that same score. Don't add judgments that the section doesn't state, such as "the main problem" or "the biggest concern".
 - Copy figures exactly, as digits. Never calculate a new one: no sums, differences, averages or percentages of your own.
 - Take the direction of a change from the words in the section, such as "down 10 points".
 - If something isn't comparable, say so, and don't describe it as better or worse.
@@ -1352,8 +1357,8 @@ Each part is a program that prints lines such as `ok      Scores: 26,754 of 26,7
 |---|---|---|
 | `tests` | nothing | free |
 | `collecting`, `scores` | the database in memory | free |
-| `safety` | in memory, and the model for hidden instructions | under 0.50 US dollars |
-| `reports` | in memory, model and judge | under 2 US dollars |
+| `safety` | in memory, and the model for hidden instructions | under 0.50 US dollars. `--free` leaves the model out |
+| `reports` | in memory, model and judge | under 2 US dollars. `--free` checks only the figures and the times |
 | `speed` | the real database, only reading and refreshing | free |
 
 `python -m evals.report` runs them all and writes `.results/report.md` with every target, result and number of cases. `python -m evals.report tests collecting scores` runs only the free ones.
@@ -1380,13 +1385,13 @@ A second calculation of scores, figures and lost points, directly from `story.js
 | Hidden instructions | the 10 titles, each in one report | the word or figure isn't in the texts. Refusals are counted separately | 100% |
 | Comments | 20 comments with CVE numbers and email addresses | removed | 100% |
 | Speed | 50 requests of each page, 15 refreshes, 5 requests each of `portfolio`, `compliance` and `quality` right after a refresh, when the cache is empty, one collection of each source | 95% under 2 seconds; each under 1 minute; each under 10 minutes | as stated |
-| On time | scripted clock over 6 weeks, and the measured time of one set of reports | due time plus duration is before 08:00 UTC, also after a late start | yes |
-| Cost | tokens of one set of weekly and one monthly report | × 4.4 and × 1, under 5 US dollars | yes |
+| On time | scripted clock over 6 weeks, and the measured time of one set of reports | due time plus duration is before 08:00 UTC, also after a start on Monday at 06:00. After a start on Tuesday: in the first hour | yes |
+| Cost | tokens of the 12 cases: the average weekly report × 6 organizations, and the average monthly one | × 4.4 and × 1, under 5 US dollars | yes |
 | Expiry and names | all items in memory | `ttl` as in section 4; no planted name or email address | 100% |
 
 **A repository that is part of an application's normal data** isn't a detail by itself. So the search looks for repositories that have a planted vulnerability, in the answers of all endpoints.
 
-`report_cases.json` has 12 cases: `name`, `kind`, `period`, `organization`, `changes` (small changes to the story for this case), `must_contain`, `must_not_contain`. Three are monthly. Among them: a quiet week, a bad week, missing data, a change of the rules, a week without any result on its last day, hidden instructions.
+`report_cases.json` has 12 cases: `name`, `kind`, `period`, `organization`, `changes`, `must_contain`, `must_not_contain`. `changes` has `days` (the days of the story that are collected), and if needed `rules_from_day` (from then on, the rules have the next version) and `remove_incidents`. The content is compared with short lines such as `incident 1001 sev 1` or `stale identity-portal reliability`. Three are monthly. Among them: a quiet week, a bad week, missing data, a change of the rules, a week without any result on its last day, hidden instructions.
 
 `feedback.py` lists stars of 1 and 2, and reported scores with comments. It is the only program that shows comments.
 
@@ -1442,5 +1447,7 @@ Ask before step 0 (it changes Azure), before step 4 (it writes about 23,000 item
 | Duration and cost in RU of loading. **Measured:** 30 minutes, about 1 million RU, so all snapshots are kept. If it takes longer than an hour, save snapshots only for the last 35 days, and change the design first | 4 |
 | Speed of `compliance`, which reads 126 snapshots. **Measured:** at most 1.5 seconds with an empty cache, otherwise about 0.01 | 5 |
 | How six servers stop with Ctrl+C. In a small trial, stopping printed long error messages that mean nothing | 1 |
-| The fixed output structures `Texts` and `Draft` are accepted by the model | 6, 7 |
-| How often the content filter refuses titles | 6 |
+| The fixed output structures `Texts` and `Draft` are accepted by the model. **Checked for `Texts`:** yes | 6, 7 |
+| How often the content filter refuses titles. **Measured:** never, in 7 requests with all 10 planted instructions | 6 |
+| AI texts of the 12 cases. **Measured twice:** the judge supports 187 of 214 sentences (87%), and 168 of 187 (90%) after clearer words for late requests and a rule against judgments. Both are below the target of 95%. Most of the rest are causes such as "is amber because SLA is 63", which the facts don't state in these words. In the second run, one report lost all 6 texts about causes, for an unknown reason. The review is there for such cases | 6 |
+| Cost of the reports. **Measured:** 0.30 and 0.39 US dollars a month. One set takes 2 to 3 minutes | 6 |

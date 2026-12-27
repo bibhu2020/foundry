@@ -128,7 +128,8 @@ function trendSection(trend) {
   if (trend.length === 0) {
     return [];
   }
-  const charts = Object.entries(SCORES).map(([name, title]) => drawTrend(title, trend, name));
+  const days = daysUntil(Date.now(), 90);
+  const charts = Object.entries(SCORES).map(([name, title]) => drawTrend(title, days, trend, name));
   const rows = trend.toReversed().map((day) => {
     const values = Object.keys(SCORES).map((name) => String(day.values[name] ?? "–"));
     return [showDay(day.date), ...values, String(day.rules_version)];

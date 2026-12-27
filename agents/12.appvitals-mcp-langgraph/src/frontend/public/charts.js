@@ -1,6 +1,5 @@
 // One line for each chart, as SVG.
 
-const DAYS = 90;
 const WIDTH = 360;
 const HEIGHT = 150;
 const LEFT = 30; // room for the numbers
@@ -16,27 +15,26 @@ function svgElement(tag, attributes, text = "") {
   return made;
 }
 
-// The last 90 days up to today, such as "2026-12-27"
-function lastDays() {
-  const today = Date.now();
+// All days up to the last one, such as "2026-12-27"
+function daysUntil(last, count) {
   const days = [];
-  for (let ago = DAYS - 1; ago >= 0; ago -= 1) {
-    days.push(new Date(today - ago * 24 * 3600 * 1000).toISOString().slice(0, 10));
+  for (let ago = count - 1; ago >= 0; ago -= 1) {
+    days.push(new Date(last - ago * 24 * 3600 * 1000).toISOString().slice(0, 10));
   }
   return days;
 }
 
-function drawTrend(title, trend, name) {
-  const days = lastDays();
+// `trend` has the date, the values by name and the version of the rules, but only for days with results
+function drawTrend(title, days, trend, name) {
   const byDay = new Map(trend.map((day) => [day.date, day]));
   const values = days.map((day) => byDay.get(day)?.values[name] ?? null);
-  const x = (position) => LEFT + (position * (WIDTH - LEFT - 6)) / (DAYS - 1);
+  const x = (position) => LEFT + (position * (WIDTH - LEFT - 6)) / (days.length - 1);
   const y = (value) => TOP + ((100 - value) * (HEIGHT - TOP - BOTTOM)) / 100;
 
   const known = values.filter((value) => value !== null);
   const range = known.length > 0 ? `between ${Math.min(...known)} and ${Math.max(...known)}` : "no data";
   const chart = svgElement("svg", { viewBox: `0 0 ${WIDTH} ${HEIGHT}`, role: "img" });
-  chart.setAttribute("aria-label", `${title} over the last 90 days: ${range}`);
+  chart.setAttribute("aria-label", `${title} from ${showDay(days[0])} to ${showDay(days.at(-1))}: ${range}`);
 
   for (const value of [0, 70, 85, 100]) {
     chart.append(svgElement("line", { class: "grid", x1: LEFT, x2: WIDTH - 6, y1: y(value), y2: y(value) }));
@@ -83,7 +81,7 @@ function drawNewRules(chart, days, byDay, x) {
     if (version !== null && found.rules_version !== version) {
       const place = x(position);
       chart.append(svgElement("line", { class: "new-rules", x1: place, x2: place, y1: TOP, y2: HEIGHT - BOTTOM }));
-      const anchor = position > DAYS / 2 ? "end" : "start";
+      const anchor = position > days.length / 2 ? "end" : "start";
       chart.append(svgElement("text", { x: place, y: TOP - 4, "text-anchor": anchor }, "new rules"));
     }
     version = found.rules_version;
@@ -96,8 +94,8 @@ function showValueAtPointer(chart, days, values, x, y, reading) {
   chart.addEventListener("pointermove", (event) => {
     const box = chart.getBoundingClientRect();
     const place = ((event.clientX - box.left) * WIDTH) / box.width;
-    const position = Math.round(((place - LEFT) * (DAYS - 1)) / (WIDTH - LEFT - 6));
-    const chosen = Math.min(DAYS - 1, Math.max(0, position));
+    const position = Math.round(((place - LEFT) * (days.length - 1)) / (WIDTH - LEFT - 6));
+    const chosen = Math.min(days.length - 1, Math.max(0, position));
     const value = values[chosen];
     reading.textContent = `${showDay(days[chosen])}: ${value ?? "no data"}`;
     marker.setAttribute("visibility", value === null ? "hidden" : "visible");

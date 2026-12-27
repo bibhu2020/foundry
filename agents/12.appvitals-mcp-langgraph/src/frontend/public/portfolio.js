@@ -29,7 +29,7 @@ function summarize(apps) {
   return counts.length > 0 ? `${total}: ${counts.join(", ")}` : total;
 }
 
-function portfolioTable(apps) {
+function portfolioTable(apps, changeTitle = "7 days") {
   const before = apps.map((app) => app.compared_with ?? "").sort().at(-1);
   const newest = apps.map((app) => app.date ?? "").sort().at(-1);
   const rows = apps.map((app) => {
@@ -54,7 +54,7 @@ function portfolioTable(apps) {
       showMarks(app),
     ];
   });
-  const headers = ["Application", "Team", "Tier", "Overall", "7 days", "Reliability", "SLA", "Security", "Web", "Marks"];
+  const headers = ["Application", "Team", "Tier", "Overall", changeTitle, "Reliability", "SLA", "Security", "Web", "Marks"];
   const compared = before ? `, compared with ${showDay(before)}` : "";
   return makeTable(newest ? `Results of ${showDay(newest)}${compared}, lowest first` : "Results", headers, rows);
 }

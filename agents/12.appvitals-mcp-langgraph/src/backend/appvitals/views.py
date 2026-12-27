@@ -147,16 +147,17 @@ def show_result(app: App, found: dict) -> dict:
     }
 
 
+def worst_first(app: dict) -> tuple:
+    """The order of applications in lists. Those without data come last."""
+    value = app["scores"]["overall"]["value"] if app["scores"] else None
+    return (value is None, value or 0, app["name"])
+
+
 async def portfolio(role: str, now: datetime) -> dict:
     """All applications, the worst first."""
     results = await all_results(now)
     shown = [show_result(app, results[app.id]) for app in get_apps().values()]
-
-    def order(app: dict) -> tuple:
-        value = app["scores"]["overall"]["value"] if app["scores"] else None
-        return (value is None, value or 0, app["name"])  # without data last
-
-    return for_role({"apps": sorted(shown, key=order)}, role)
+    return for_role({"apps": sorted(shown, key=worst_first)}, role)
 
 
 async def reliability(role: str, now: datetime) -> dict:
