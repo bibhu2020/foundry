@@ -337,6 +337,58 @@ resource "azurerm_cosmosdb_sql_container" "aica_ratings" {
   default_ttl           = -1 # items expire only if they have their own ttl
 }
 
+# AppVitals (agents/12.appvitals-mcp-langgraph). They share the database's throughput.
+# Partition keys can't be changed later without recreating the container.
+resource "azurerm_cosmosdb_sql_container" "appvitals_snapshots" {
+  name                  = "appvitals-snapshots"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/app_id"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
+resource "azurerm_cosmosdb_sql_container" "appvitals_scores" {
+  name                  = "appvitals-scores"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/app_id"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
+resource "azurerm_cosmosdb_sql_container" "appvitals_reports" {
+  name                  = "appvitals-reports"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/period"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
+resource "azurerm_cosmosdb_sql_container" "appvitals_state" {
+  name                  = "appvitals-state"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/scope"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
+resource "azurerm_cosmosdb_sql_container" "appvitals_feedback" {
+  name                  = "appvitals-feedback"
+  resource_group_name   = azurerm_resource_group.rg.name
+  account_name          = azurerm_cosmosdb_account.cosmos.name
+  database_name         = azurerm_cosmosdb_sql_database.db.name
+  partition_key_paths   = ["/user_id"]
+  partition_key_version = 2
+  default_ttl           = -1 # items expire only if they have their own ttl
+}
+
 # =====================================================================
 # RBAC
 # =====================================================================
