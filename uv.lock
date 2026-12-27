@@ -109,6 +109,14 @@ aica = [
     { name = "tiktoken" },
     { name = "uvicorn" },
 ]
+appvitals = [
+    { name = "aiohttp" },
+    { name = "azure-cosmos" },
+    { name = "fastapi" },
+    { name = "mcp" },
+    { name = "pytest" },
+    { name = "uvicorn" },
+]
 dev = [
     { name = "ruff" },
 ]
@@ -154,6 +162,14 @@ aica = [
     { name = "fastapi", specifier = ">=0.168.5,<1" },
     { name = "pytest", specifier = ">=9.2,<10" },
     { name = "tiktoken", specifier = ">=0.14,<1" },
+    { name = "uvicorn", specifier = ">=0.54" },
+]
+appvitals = [
+    { name = "aiohttp", specifier = ">=3.14" },
+    { name = "azure-cosmos", specifier = ">=4.17.2,<5" },
+    { name = "fastapi", specifier = ">=0.168.5,<1" },
+    { name = "mcp", specifier = ">=2.3,<3" },
+    { name = "pytest", specifier = ">=9.2,<10" },
     { name = "uvicorn", specifier = ">=0.54" },
 ]
 dev = [{ name = "ruff", specifier = ">=0.8" }]

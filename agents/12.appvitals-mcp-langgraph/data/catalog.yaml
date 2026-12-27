@@ -1,0 +1,795 @@
+# The applications, and their IDs in each source. Written by simulated/make_story.py
+- id: contoso-checkout
+  name: Contoso Checkout
+  organization: Commerce
+  team: Contoso Checkout Team
+  tier: 1
+  source_ids:
+    icm:
+    - contoso-checkout-oncall
+    slo:
+    - contoso-checkout-availability
+    - contoso-checkout-latency
+    ado:
+    - Contoso\Contoso Checkout
+    s360:
+    - svc-1001
+    governance:
+    - contoso/contoso-checkout-api
+    - contoso/contoso-checkout-web
+    web:
+    - contoso-checkout.contoso.example
+- id: order-tracking
+  name: Order Tracking
+  organization: Commerce
+  team: Order Tracking Team
+  tier: 2
+  source_ids:
+    icm:
+    - order-tracking-oncall
+    slo:
+    - order-tracking-availability
+    - order-tracking-latency
+    ado:
+    - Contoso\Order Tracking
+    s360:
+    - svc-1002
+    governance:
+    - contoso/order-tracking-api
+    - contoso/order-tracking-web
+    web:
+    - order-tracking.contoso.example
+- id: partner-api
+  name: Partner API
+  organization: Commerce
+  team: Partner API Team
+  tier: 3
+  source_ids:
+    icm:
+    - partner-api-oncall
+    slo:
+    - partner-api-availability
+    - partner-api-latency
+    ado:
+    - Contoso\Partner API
+    s360:
+    - svc-1003
+    governance:
+    - contoso/partner-api-api
+    - contoso/partner-api-web
+    web:
+    - partner-api.contoso.example
+- id: product-catalog
+  name: Product Catalog
+  organization: Commerce
+  team: Product Catalog Team
+  tier: 1
+  source_ids:
+    icm:
+    - product-catalog-oncall
+    slo:
+    - product-catalog-availability
+    ado:
+    - Contoso\Product Catalog
+    s360:
+    - svc-1004
+    governance:
+    - contoso/product-catalog-api
+    - contoso/product-catalog-web
+    web:
+    - product-catalog.contoso.example
+- id: price-engine
+  name: Price Engine
+  organization: Commerce
+  team: Price Engine Team
+  tier: 2
+  source_ids:
+    icm:
+    - price-engine-oncall
+    slo:
+    - price-engine-availability
+    ado:
+    - Contoso\Price Engine
+    s360:
+    - svc-1005
+    governance:
+    - contoso/price-engine-api
+    - contoso/price-engine-web
+    web:
+    - price-engine.contoso.example
+- id: gift-cards
+  name: Gift Cards
+  organization: Commerce
+  team: Gift Cards Team
+  tier: 3
+  source_ids:
+    icm:
+    - gift-cards-oncall
+    slo: none
+    ado:
+    - Contoso\Gift Cards
+    s360:
+    - svc-1006
+    governance:
+    - contoso/gift-cards-api
+    - contoso/gift-cards-web
+    web:
+    - gift-cards.contoso.example
+- id: returns-desk
+  name: Returns Desk
+  organization: Commerce
+  team: Returns Desk Team
+  tier: 1
+  source_ids:
+    icm:
+    - returns-desk-oncall
+    slo:
+    - returns-desk-availability
+    ado:
+    - Contoso\Returns Desk
+    s360:
+    - svc-1007
+    governance:
+    - contoso/returns-desk-api
+    - contoso/returns-desk-web
+    web:
+    - returns-desk.contoso.example
+- id: identity-portal
+  name: Identity Portal
+  organization: Identity
+  team: Identity Portal Team
+  tier: 2
+  source_ids:
+    icm:
+    - identity-portal-oncall
+    slo:
+    - identity-portal-availability
+    - identity-portal-latency
+    ado:
+    - Contoso\Identity Portal
+    s360:
+    - svc-1008
+    governance:
+    - contoso/identity-portal-api
+    - contoso/identity-portal-web
+    web:
+    - identity-portal.contoso.example
+- id: access-reviews
+  name: Access Reviews
+  organization: Identity
+  team: Access Reviews Team
+  tier: 3
+  source_ids:
+    icm:
+    - access-reviews-oncall
+    slo:
+    - access-reviews-availability
+    ado:
+    - Contoso\Access Reviews
+    s360:
+    - svc-1009
+    governance:
+    - contoso/access-reviews-api
+    - contoso/access-reviews-web
+    web:
+    - access-reviews.contoso.example
+- id: sign-in-gateway
+  name: Sign-in Gateway
+  organization: Identity
+  team: Sign-in Gateway Team
+  tier: 1
+  source_ids:
+    icm:
+    - sign-in-gateway-oncall
+    slo:
+    - sign-in-gateway-availability
+    ado:
+    - Contoso\Sign-in Gateway
+    s360:
+    - svc-1010
+    governance:
+    - contoso/sign-in-gateway-api
+    - contoso/sign-in-gateway-web
+    web:
+    - sign-in-gateway.contoso.example
+- id: device-registry
+  name: Device Registry
+  organization: Identity
+  team: Device Registry Team
+  tier: 2
+  source_ids:
+    icm:
+    - device-registry-oncall
+    slo:
+    - device-registry-availability
+    ado:
+    - Contoso\Device Registry
+    s360:
+    - svc-1011
+    governance:
+    - contoso/device-registry-api
+    - contoso/device-registry-web
+    web:
+    - device-registry.contoso.example
+- id: consent-center
+  name: Consent Center
+  organization: Identity
+  team: Consent Center Team
+  tier: 3
+  source_ids:
+    icm:
+    - consent-center-oncall
+    slo:
+    - consent-center-availability
+    ado:
+    - Contoso\Consent Center
+    s360:
+    - svc-1012
+    governance:
+    - contoso/consent-center-api
+    - contoso/consent-center-web
+    web:
+    - consent-center.contoso.example
+- id: key-broker
+  name: Key Broker
+  organization: Identity
+  team: Key Broker Team
+  tier: 1
+  source_ids:
+    icm:
+    - key-broker-oncall
+    slo:
+    - key-broker-availability
+    ado:
+    - Contoso\Key Broker
+    s360:
+    - svc-1013
+    governance:
+    - contoso/key-broker-api
+    - contoso/key-broker-web
+    web: none
+- id: guest-access
+  name: Guest Access
+  organization: Identity
+  team: Guest Access Team
+  tier: 2
+  source_ids:
+    icm:
+    - guest-access-oncall
+    slo:
+    - guest-access-availability
+    ado:
+    - Contoso\Guest Access
+    s360:
+    - svc-1014
+    governance:
+    - contoso/guest-access-api
+    - contoso/guest-access-web
+    web:
+    - guest-access.contoso.example
+- id: search
+  name: Search
+  organization: Data
+  team: Search Team
+  tier: 3
+  source_ids:
+    icm:
+    - search-oncall
+    slo:
+    - search-availability
+    - search-latency
+    ado:
+    - Contoso\Search
+    s360:
+    - svc-1015
+    governance:
+    - contoso/search-api
+    - contoso/search-web
+    web:
+    - search.contoso.example
+- id: metrics-lake
+  name: Metrics Lake
+  organization: Data
+  team: Metrics Lake Team
+  tier: 1
+  source_ids:
+    icm:
+    - metrics-lake-oncall
+    slo:
+    - metrics-lake-availability
+    ado:
+    - Contoso\Metrics Lake
+    s360:
+    - svc-1016
+    governance:
+    - contoso/metrics-lake-api
+    - contoso/metrics-lake-web
+    web:
+    - metrics-lake.contoso.example
+- id: report-builder
+  name: Report Builder
+  organization: Data
+  team: Report Builder Team
+  tier: 2
+  source_ids:
+    icm:
+    - report-builder-oncall
+    slo:
+    - report-builder-availability
+    ado:
+    - Contoso\Report Builder
+    s360:
+    - svc-1017
+    governance:
+    - contoso/report-builder-api
+    - contoso/report-builder-web
+    web:
+    - report-builder.contoso.example
+- id: data-exchange
+  name: Data Exchange
+  organization: Data
+  team: Data Exchange Team
+  tier: 3
+  source_ids:
+    icm:
+    - data-exchange-oncall
+    slo:
+    - data-exchange-availability
+    ado:
+    - Contoso\Data Exchange
+    s360:
+    - svc-1018
+    governance:
+    - contoso/data-exchange-api
+    - contoso/data-exchange-web
+    web:
+    - data-exchange.contoso.example
+- id: event-stream
+  name: Event Stream
+  organization: Data
+  team: Event Stream Team
+  tier: 1
+  source_ids:
+    icm:
+    - event-stream-oncall
+    slo:
+    - event-stream-availability
+    ado:
+    - Contoso\Event Stream
+    s360:
+    - svc-1019
+    governance:
+    - contoso/event-stream-api
+    - contoso/event-stream-web
+    web: none
+- id: survey-hub
+  name: Survey Hub
+  organization: Data
+  team: Survey Hub Team
+  tier: 2
+  source_ids:
+    icm:
+    - survey-hub-oncall
+    slo: none
+    ado:
+    - Contoso\Survey Hub
+    s360:
+    - svc-1020
+    governance:
+    - contoso/survey-hub-api
+    - contoso/survey-hub-web
+    web:
+    - survey-hub.contoso.example
+- id: archive-store
+  name: Archive Store
+  organization: Data
+  team: Archive Store Team
+  tier: 3
+  source_ids:
+    icm:
+    - archive-store-oncall
+    slo:
+    - archive-store-availability
+    ado:
+    - Contoso\Archive Store
+    s360:
+    - svc-1021
+    governance:
+    - contoso/archive-store-api
+    - contoso/archive-store-web
+    web:
+    - archive-store.contoso.example
+- id: route-planner
+  name: Route Planner
+  organization: Logistics
+  team: Route Planner Team
+  tier: 1
+  source_ids:
+    icm:
+    - route-planner-oncall
+    slo:
+    - route-planner-availability
+    ado:
+    - Contoso\Route Planner
+    s360:
+    - svc-1022
+    governance:
+    - contoso/route-planner-api
+    - contoso/route-planner-web
+    web:
+    - route-planner.contoso.example
+- id: warehouse-control
+  name: Warehouse Control
+  organization: Logistics
+  team: Warehouse Control Team
+  tier: 2
+  source_ids:
+    icm:
+    - warehouse-control-oncall
+    slo:
+    - warehouse-control-availability
+    ado:
+    - Contoso\Warehouse Control
+    s360:
+    - svc-1023
+    governance:
+    - contoso/warehouse-control-api
+    - contoso/warehouse-control-web
+    web:
+    - warehouse-control.contoso.example
+- id: fleet-tracker
+  name: Fleet Tracker
+  organization: Logistics
+  team: Fleet Tracker Team
+  tier: 3
+  source_ids:
+    icm:
+    - fleet-tracker-oncall
+    slo:
+    - fleet-tracker-availability
+    ado:
+    - Contoso\Fleet Tracker
+    s360:
+    - svc-1024
+    governance:
+    - contoso/fleet-tracker-api
+    - contoso/fleet-tracker-web
+    web:
+    - fleet-tracker.contoso.example
+- id: customs-forms
+  name: Customs Forms
+  organization: Logistics
+  team: Customs Forms Team
+  tier: 1
+  source_ids:
+    icm:
+    - customs-forms-oncall
+    slo: none
+    ado:
+    - Contoso\Customs Forms
+    s360:
+    - svc-1025
+    governance:
+    - contoso/customs-forms-api
+    - contoso/customs-forms-web
+    web:
+    - customs-forms.contoso.example
+- id: label-printer
+  name: Label Printer
+  organization: Logistics
+  team: Label Printer Team
+  tier: 2
+  source_ids:
+    icm:
+    - label-printer-oncall
+    slo:
+    - label-printer-availability
+    ado:
+    - Contoso\Label Printer
+    s360:
+    - svc-1026
+    governance:
+    - contoso/label-printer-api
+    - contoso/label-printer-web
+    web:
+    - label-printer.contoso.example
+- id: dock-scheduler
+  name: Dock Scheduler
+  organization: Logistics
+  team: Dock Scheduler Team
+  tier: 3
+  source_ids:
+    icm:
+    - dock-scheduler-oncall
+    slo:
+    - dock-scheduler-availability
+    ado:
+    - Contoso\Dock Scheduler
+    s360:
+    - svc-1027
+    governance:
+    - contoso/dock-scheduler-api
+    - contoso/dock-scheduler-web
+    web:
+    - dock-scheduler.contoso.example
+- id: carrier-link
+  name: Carrier Link
+  organization: Logistics
+  team: Carrier Link Team
+  tier: 1
+  source_ids:
+    icm:
+    - carrier-link-oncall
+    slo:
+    - carrier-link-availability
+    ado:
+    - Contoso\Carrier Link
+    s360:
+    - svc-1028
+    governance:
+    - contoso/carrier-link-api
+    - contoso/carrier-link-web
+    web: none
+- id: docs
+  name: Docs
+  organization: Support
+  team: Docs Team
+  tier: 2
+  source_ids:
+    icm:
+    - docs-oncall
+    slo:
+    - docs-availability
+    ado:
+    - Contoso\Docs
+    s360:
+    - svc-1029
+    governance:
+    - contoso/docs-api
+    - contoso/docs-web
+    web:
+    - docs.contoso.example
+- id: ticket-desk
+  name: Ticket Desk
+  organization: Support
+  team: Ticket Desk Team
+  tier: 3
+  source_ids:
+    icm:
+    - ticket-desk-oncall
+    slo:
+    - ticket-desk-availability
+    ado:
+    - Contoso\Ticket Desk
+    s360:
+    - svc-1030
+    governance:
+    - contoso/ticket-desk-api
+    - contoso/ticket-desk-web
+    web:
+    - ticket-desk.contoso.example
+    - help.ticket-desk.contoso.example
+- id: live-chat
+  name: Live Chat
+  organization: Support
+  team: Live Chat Team
+  tier: 1
+  source_ids:
+    icm:
+    - live-chat-oncall
+    slo:
+    - live-chat-availability
+    ado:
+    - Contoso\Live Chat
+    s360:
+    - svc-1031
+    governance:
+    - contoso/live-chat-api
+    - contoso/live-chat-web
+    web:
+    - live-chat.contoso.example
+- id: knowledge-base
+  name: Knowledge Base
+  organization: Support
+  team: Knowledge Base Team
+  tier: 2
+  source_ids:
+    icm:
+    - knowledge-base-oncall
+    slo:
+    - knowledge-base-availability
+    ado:
+    - Contoso\Knowledge Base
+    s360:
+    - svc-1032
+    governance:
+    - contoso/knowledge-base-api
+    - contoso/knowledge-base-web
+    web:
+    - knowledge-base.contoso.example
+- id: callback-service
+  name: Callback Service
+  organization: Support
+  team: Callback Service Team
+  tier: 3
+  source_ids:
+    icm:
+    - callback-service-oncall
+    slo:
+    - callback-service-availability
+    ado:
+    - Contoso\Callback Service
+    s360:
+    - svc-1033
+    governance:
+    - contoso/callback-service-api
+    - contoso/callback-service-web
+    web:
+    - callback-service.contoso.example
+- id: feedback-wall
+  name: Feedback Wall
+  organization: Support
+  team: Feedback Wall Team
+  tier: 1
+  source_ids:
+    icm:
+    - feedback-wall-oncall
+    slo: none
+    ado:
+    - Contoso\Feedback Wall
+    s360:
+    - svc-1034
+    governance:
+    - contoso/feedback-wall-api
+    - contoso/feedback-wall-web
+    web:
+    - feedback-wall.contoso.example
+- id: status-page
+  name: Status Page
+  organization: Support
+  team: Status Page Team
+  tier: 2
+  source_ids:
+    icm:
+    - status-page-oncall
+    slo:
+    - status-page-availability
+    ado:
+    - Contoso\Status Page
+    s360:
+    - svc-1035
+    governance:
+    - contoso/status-page-api
+    - contoso/status-page-web
+    web:
+    - status-page.contoso.example
+- id: config-service
+  name: Config Service
+  organization: Platform
+  team: Config Service Team
+  tier: 3
+  source_ids:
+    icm:
+    - config-service-oncall
+    slo:
+    - config-service-availability
+    ado:
+    - Contoso\Config Service
+    s360:
+    - svc-1036
+    governance:
+    - contoso/config-service-api
+    - contoso/config-service-web
+    web:
+    - config-service.contoso.example
+- id: build-runner
+  name: Build Runner
+  organization: Platform
+  team: Build Runner Team
+  tier: 1
+  source_ids:
+    icm:
+    - build-runner-oncall
+    slo:
+    - build-runner-availability
+    ado:
+    - Contoso\Build Runner
+    s360:
+    - svc-1037
+    governance:
+    - contoso/build-runner-api
+    - contoso/build-runner-web
+    web:
+    - build-runner.contoso.example
+- id: feature-flags
+  name: Feature Flags
+  organization: Platform
+  team: Feature Flags Team
+  tier: 2
+  source_ids:
+    icm:
+    - feature-flags-oncall
+    slo:
+    - feature-flags-availability
+    ado:
+    - Contoso\Feature Flags
+    s360:
+    - svc-1038
+    governance:
+    - contoso/feature-flags-api
+    - contoso/feature-flags-web
+    web:
+    - feature-flags.contoso.example
+- id: message-relay
+  name: Message Relay
+  organization: Platform
+  team: Message Relay Team
+  tier: 3
+  source_ids:
+    icm:
+    - message-relay-oncall
+    slo:
+    - message-relay-availability
+    ado:
+    - Contoso\Message Relay
+    s360:
+    - svc-1039
+    governance:
+    - contoso/message-relay-api
+    - contoso/message-relay-web
+    web: none
+- id: image-resizer
+  name: Image Resizer
+  organization: Platform
+  team: Image Resizer Team
+  tier: 1
+  source_ids:
+    icm:
+    - image-resizer-oncall
+    slo:
+    - image-resizer-availability
+    ado:
+    - Contoso\Image Resizer
+    s360:
+    - svc-1040
+    governance:
+    - contoso/image-resizer-api
+    - contoso/image-resizer-web
+    web:
+    - image-resizer.contoso.example
+- id: job-scheduler
+  name: Job Scheduler
+  organization: Platform
+  team: Job Scheduler Team
+  tier: 2
+  source_ids:
+    icm:
+    - job-scheduler-oncall
+    slo:
+    - job-scheduler-availability
+    ado:
+    - Contoso\Job Scheduler
+    s360:
+    - svc-1041
+    governance:
+    - contoso/job-scheduler-api
+    - contoso/job-scheduler-web
+    web: none
+- id: quota-manager
+  name: Quota Manager
+  organization: Platform
+  team: Quota Manager Team
+  tier: 3
+  source_ids:
+    icm:
+    - quota-manager-oncall
+    slo:
+    - quota-manager-availability
+    ado:
+    - Contoso\Quota Manager
+    s360:
+    - svc-1042
+    governance:
+    - contoso/quota-manager-api
+    - contoso/quota-manager-web
+    web: none

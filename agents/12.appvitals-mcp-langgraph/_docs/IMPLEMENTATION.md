@@ -191,7 +191,7 @@ class Plan:
     source: str                    # ^[a-z0-9]+$
     version: int
     server: str                    # address of the MCP server
-    schedule: str                  # ^(hourly|every 4 hours|daily [0-2]\d:[0-5]\d)$
+    schedule: str                  # ^(hourly|every 4 hours|daily ([01]\d|2[0-3]):[0-5]\d)$
     tool: str
     arguments: dict[str, str | int | bool] = {}
     ids_argument: str
@@ -1228,12 +1228,13 @@ Plain JavaScript without a build step. `app.js` has the helpers `request` and `e
 
 ```python
 {"incidents": [{"incident_id": 1001, "owning_team", "sev": 1, "title", "root_cause", "created": 1440, "mitigated": 1535, "contact_name"}],
- "slos":      [{"slo_id", "name", "target": "99.9%", "days": [[total, good], ...]}],
+ "slos":      [{"slo_id", "name", "target": "99.9%", "missing_days": [], "days": [[total, good], ...]}],
  "requests":  [{"id", "area_path", "title", "opened", "closed", "sla_due", "assigned_to"}],
  "actions":   [{"item_id", "service_id", "title", "severity", "opened", "closed", "due_day"}],
  "alerts":    [{"alert_id", "repository", "tool", "cve", "title", "severity", "opened", "fixed", "deadline_day"}],
- "scans":     [{"property", "issues": [{"issue_id", "type", "severity", "title", "first_seen_day", "fixed_day"}]}],
- "problems":  [{"source": "s360", "day": 40, "kind": "empty"}]}       # empty or error
+ "scans":     [{"property", "missing_days": [], "issues": [{"issue_id", "type", "severity", "title", "first_seen_day", "fixed_day"}]}],
+ "problems":  [{"source": "s360", "day": 40, "kind": "empty"}],       # empty or error
+ "repeated_slo_days": [[slo_id, day], ...]}                          # sent twice, at the end of the answer
 ```
 
 The applications: 42 in 6 organizations with 7 each. Contoso Checkout gets exactly the records that give 78, 88, 59, 88 and 78 on day 91:
@@ -1267,12 +1268,14 @@ All names, companies and people are invented. Addresses end with `.example`. CVE
 ### Servers
 
 ```python
-def visible(story, source, ids, moment, start) -> list[dict]:      # plain function, used by the tools and the tests
-    records that exist at this moment, in the format of the source:
-        incidents: created in the last 30 days, or not mitigated yet. A mitigation after `moment` isn't shown
-        requests:  open, or closed in the last 30 days
+# One plain function for each source: visible_incidents, visible_slo_results, visible_requests,
+# visible_actions, visible_alerts, visible_scans
+def visible_...(story, start, minute, ids, ...) -> list[dict]:
+    records that exist at this minute of the story, in the format of the source:
+        incidents: created in the last 30 days (argument of the tool), or not mitigated yet. A later mitigation isn't shown
+        requests:  open, or closed in the last 30 days (argument of the tool)
         actions and alerts: opened and not closed or fixed
-        SLO:       the last 30 days, today up to now
+        SLO:       the last 30 days (argument of the tool), today up to now
         scans:     one for each property, with today's date and its open issues
     ids given: only those. For area paths also the paths below
 ```
