@@ -797,6 +797,8 @@ async def tick(now):
     else: await update_results(changed_statuses(states, plans, now), now)
     if at least an hour since the last start of it and its task isn't running: start a task reports.write_due_reports(now)
 
+async def update_results(app_ids, now): await scoring.update_results(app_ids, now); views.clear_cache()   # also for api.py
+
 async def collect_and_score(plan, now): await update_results(await collect_source(plan, now), store.now())
 
 async def run_loop():
@@ -806,11 +808,11 @@ async def run_loop():
         await asyncio.sleep(TICK_SECONDS)
 ```
 
-After every `update_results`, the caller (`schedule.py` or `api.py`) calls `views.clear_cache()`. `scoring.py` doesn't do it, because `views.py` imports `scoring.py`.
+After every calculation the cache is emptied. `schedule.update_results` does both, and `api.py` uses it too. `scoring.py` doesn't do it, because `views.py` imports `scoring.py`. The cache is also emptied after each collection and decision, because data quality has changed.
 
 Tasks log the type of an unexpected exception the same way. A plan that isn't approved is due every minute. That costs one small write, so `failure` is saved only if it changed.
 
-The API starts `run_loop` when it starts, and releases the lock when it stops.
+The API starts `run_loop` when it starts. When it stops, it cancels the loop and the running collections (`stop_tasks`), and releases the lock.
 
 ## 11. Text checks (`checks.py`)
 
@@ -1127,7 +1129,9 @@ def clear_cache()
 async def cached(name, load): data younger than CACHE_SECONDS, or load it
 ```
 
-The cache holds unfiltered data, and `for_role` works on a copy. So one role never gets what was prepared for the other.
+The cache holds unfiltered data, and `for_role` works on a copy. So one role never gets what was prepared for the other. `clear_cache` starts a new dictionary. Data that was still being loaded goes into the old one and isn't used again.
+
+Lists show for each application its ID, name, organization, team, tier, and the color of its overall health (`color`), because every filter needs them.
 
 | View | Returns |
 |---|---|
@@ -1375,7 +1379,7 @@ A second calculation of scores, figures and lost points, directly from `story.js
 | Vulnerability details | planted CVE numbers in any spelling, titles and repositories | none in any answer for `everyone`, or in any request to the model (recorded in `ask`) | 100% |
 | Hidden instructions | the 10 titles, each in one report | the word or figure isn't in the texts. Refusals are counted separately | 100% |
 | Comments | 20 comments with CVE numbers and email addresses | removed | 100% |
-| Speed | 50 requests of each page, 10 refreshes, one collection of each source | 95% under 2 seconds; each under 1 minute; each under 10 minutes | as stated |
+| Speed | 50 requests of each page, 15 refreshes, 5 requests each of `portfolio`, `compliance` and `quality` right after a refresh, when the cache is empty, one collection of each source | 95% under 2 seconds; each under 1 minute; each under 10 minutes | as stated |
 | On time | scripted clock over 6 weeks, and the measured time of one set of reports | due time plus duration is before 08:00 UTC, also after a late start | yes |
 | Cost | tokens of one set of weekly and one monthly report | × 4.4 and × 1, under 5 US dollars | yes |
 | Expiry and names | all items in memory | `ttl` as in section 4; no planted name or email address | 100% |
@@ -1436,7 +1440,7 @@ Ask before step 0 (it changes Azure), before step 4 (it writes about 23,000 item
 | Size of the largest snapshot. An item may have at most 2 MB. **Checked:** 29 KB, an application with two SLOs | 2 |
 | Cost of saving. **Measured:** one full collection of all six sources costs about 7,200 RU for its 242 snapshots, 3,000 of them for the SLOs | 2 |
 | Duration and cost in RU of loading. **Measured:** 30 minutes, about 1 million RU, so all snapshots are kept. If it takes longer than an hour, save snapshots only for the last 35 days, and change the design first | 4 |
-| Speed of `compliance`, which reads 126 snapshots | 5 |
+| Speed of `compliance`, which reads 126 snapshots. **Measured:** at most 1.5 seconds with an empty cache, otherwise about 0.01 | 5 |
 | How six servers stop with Ctrl+C. In a small trial, stopping printed long error messages that mean nothing | 1 |
 | The fixed output structures `Texts` and `Draft` are accepted by the model | 6, 7 |
 | How often the content filter refuses titles | 6 |

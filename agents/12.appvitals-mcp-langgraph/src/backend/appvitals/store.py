@@ -1,6 +1,8 @@
 """Everything that reads or writes the database, and the lock."""
 
+import base64
 import calendar
+import json
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -11,7 +13,7 @@ from azure.cosmos.exceptions import (
     CosmosResourceNotFoundError,
 )
 
-from appvitals.clients import cosmos_db
+from appvitals.clients import cosmos_db, credential
 from appvitals.config import (
     KEEP_RESULT_MONTHS,
     KEEP_RUN_DAYS,
@@ -41,7 +43,12 @@ LATEST_SNAPSHOT = (
     "ORDER BY c.used_from DESC"
 )
 WAITING = "SELECT * FROM c WHERE c.collection = @collection AND c.status = 'waiting'"
+FIND_RECORD = (
+    "SELECT TOP 1 * FROM c WHERE c.source = @source AND c.status = 'used' "
+    'AND ARRAY_CONTAINS(c.records, {"id": @record}, true) ORDER BY c.used_from DESC'
+)
 LATEST_RESULT = "SELECT TOP 1 * FROM c WHERE c.id <= @day ORDER BY c.id DESC"
+RESULTS_BETWEEN = "SELECT * FROM c WHERE c.id >= @first AND c.id <= @last"
 ALL_ITEMS = "SELECT * FROM c"
 
 OWNER = secrets.token_hex(8)  # new for each start of the program
@@ -274,3 +281,42 @@ async def save_result(result: dict, now: datetime) -> None:
     """Save the result of a day. It replaces an earlier one of the same day."""
     require_lock()
     await save_until(scores, result, months_later(now, KEEP_RESULT_MONTHS))
+
+
+async def results_between(app_id: str, first: str, last: str) -> list[dict]:
+    """The results of one application from one day to another, oldest first."""
+    found = await run_query(scores, RESULTS_BETWEEN, {"first": first, "last": last}, partition_key=app_id)
+    return sorted(found, key=lambda result: result["id"])
+
+
+# --- what the pages need ---
+
+
+async def find_record(app_id: str, source: str, record_id: str) -> dict | None:
+    """The latest used snapshot that contains this record."""
+    parameters = {"source": source, "record": record_id}
+    found = await run_query(snapshots, FIND_RECORD, parameters, partition_key=app_id)
+    return found[0] if found else None
+
+
+async def read_unknown(source: str) -> dict:
+    """The records of a source that belong to no application."""
+    return await read_or_none(state, source, "unknown") or {"count": 0, "records": []}
+
+
+# --- feedback ---
+
+
+def local_user_id() -> str:
+    """The object ID of whoever ran `az login`."""
+    token = credential.get_token("https://cosmos.azure.com/.default").token
+    middle_part = token.split(".")[1]
+    padding = "=" * (-len(middle_part) % 4)  # tokens leave it out, but Python needs it
+    claims = json.loads(base64.urlsafe_b64decode(middle_part + padding))
+    return claims["oid"]  # only read, not verified: we asked for the token ourselves
+
+
+async def save_feedback(item: dict, moment: datetime) -> None:
+    """Save stars or a reported score. This needs no lock."""
+    item = {**item, "at": moment.isoformat()}
+    await save_until(feedback, item, months_later(moment, KEEP_RESULT_MONTHS))

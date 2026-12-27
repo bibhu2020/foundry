@@ -31,7 +31,21 @@ def latest_result(items: list[dict], day: str) -> list[dict]:
     return sorted(found, key=lambda item: item["id"], reverse=True)[:1]
 
 
+def find_record(items: list[dict], source: str, record: str) -> list[dict]:
+    found = []
+    for item in items:
+        if item["source"] == source and item["status"] == "used" and record in [row["id"] for row in item["records"]]:
+            found.append(item)
+    return sorted(found, key=lambda item: item["used_from"], reverse=True)[:1]
+
+
+def results_between(items: list[dict], first: str, last: str) -> list[dict]:
+    return [item for item in items if first <= item["id"] <= last]
+
+
 QUERIES = {
+    store.FIND_RECORD: find_record,
+    store.RESULTS_BETWEEN: results_between,
     store.LATEST_SNAPSHOT: latest_snapshot,
     store.WAITING: waiting,
     store.LATEST_RESULT: latest_result,

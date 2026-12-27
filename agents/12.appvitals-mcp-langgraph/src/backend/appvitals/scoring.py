@@ -496,8 +496,9 @@ FIGURES = {
 
 async def read_states() -> dict[str, dict]:
     """The state of each source that the catalog names."""
-    sources = {source for app in get_apps().values() for source in app.source_ids}
-    return {source: await store.read_source_state(source) for source in sorted(sources)}
+    sources = sorted({source for app in get_apps().values() for source in app.source_ids})
+    states = await asyncio.gather(*(store.read_source_state(source) for source in sources))
+    return dict(zip(sources, states, strict=True))
 
 
 async def update_results(app_ids: list[str], now: datetime) -> None:
