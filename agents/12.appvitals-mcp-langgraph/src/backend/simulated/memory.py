@@ -35,7 +35,16 @@ def waiting(items: list[dict], collection: str) -> list[dict]:
     return [item for item in items if item["collection"] == collection and item["status"] == "waiting"]
 
 
-QUERIES = {store.LATEST_SNAPSHOT: latest_snapshot, store.WAITING: waiting}
+def latest_result(items: list[dict], day: str) -> list[dict]:
+    found = [item for item in items if item["id"] <= day]
+    return sorted(found, key=lambda item: item["id"], reverse=True)[:1]
+
+
+QUERIES = {
+    store.LATEST_SNAPSHOT: latest_snapshot,
+    store.WAITING: waiting,
+    store.LATEST_RESULT: latest_result,
+}
 
 
 # --- containers ---
@@ -47,12 +56,14 @@ class MemoryContainer:
     def __init__(self, partition_field: str):
         self.partition_field = partition_field
         self.items = {}  # by partition and ID
+        self.partitions = {}  # the same items by partition, then by ID. Makes queries fast
         self.writes = 0
 
     async def upsert_item(self, item: dict) -> None:
         self.writes += 1
         place = (item[self.partition_field], item["id"])
         self.items[place] = {**copy.deepcopy(item), "_etag": str(self.writes)}
+        self.partitions.setdefault(place[0], {})[place[1]] = self.items[place]
 
     async def create_item(self, item: dict) -> None:
         if (item[self.partition_field], item["id"]) in self.items:
@@ -73,14 +84,14 @@ class MemoryContainer:
     ) -> None:
         self.check_etag(partition_key, item_id, etag)
         del self.items[partition_key, item_id]
+        del self.partitions[partition_key][item_id]
 
     async def query_items(
         self, query: str, parameters: list[dict], partition_key: str | None = None
     ) -> AsyncIterator[dict]:
-        items = []
-        for (partition, _), item in self.items.items():
-            if partition_key is None or partition == partition_key:
-                items.append(item)
+        items = list(self.items.values())
+        if partition_key is not None:
+            items = list(self.partitions.get(partition_key, {}).values())
         values = {parameter["name"].removeprefix("@"): parameter["value"] for parameter in parameters}
         for item in QUERIES[query](items, **values):  # an unknown query is an error
             yield copy.deepcopy(item)

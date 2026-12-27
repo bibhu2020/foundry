@@ -716,10 +716,11 @@ open and opened more than 90 days ago: rule "old", points min(20, 2 * n), reason
 ```python
 SCORE_SOURCES = {"reliability": ["icm", "slo"], "sla": ["ado"], "security": ["s360", "governance"], "web": ["web"]}
 
-def source_status(app, source, state, plan, now) -> str:
+def source_status(app, source, state, plan, now) -> str:      # app_statuses gives them for all sources
     doesn't apply to the application:                         "none"
     application not in state.apps:                            "never"
     state.waiting or state.rejected, or now - read_at > twice the schedule: "stale"
+    the plan has problems, so it can't be used:               "stale"
     otherwise:                                                "fresh"
 
 def score_state(statuses):                                    # those that apply
@@ -729,13 +730,14 @@ def score_state(statuses):                                    # those that apply
 Twice the schedule: 2, 8 or 48 hours.
 
 ```python
-def calculate(app, snapshots, states, previous, now, rules) -> result:          # no database, no clock
+def calculate(app, records, statuses, left_out, previous, now, rules) -> result:     # no database, no clock
+    records: of the latest used snapshot of each source, None if there is none
     for each score:
         not_applicable, no_data: value None
         stale: copy the score from previous, with state "stale". as_of and rules_version stay
                previous is missing or had no_data: no_data.  It was not_applicable: stays so
         ok:    calculate
-    overall = overall_health(scores, rules);  figures from the latest snapshots, also of stale sources
+    overall = overall_health(scores, rules);  figures from the records, also of stale sources
     several_problems = at least rules.overall.problems red scores
 
 def overall_health(scores, rules):
@@ -756,10 +758,10 @@ last_statuses = {}                                    # app_id -> tuple of sourc
 async def update_results(app_ids, now):
     async with scoring_lock:                          # one after the other, see DESIGN.md section 7
         for each application, PARALLEL at a time:
-            snapshots = latest used snapshot of each source; states; previous = latest result up to today
+            records of the latest used snapshot of each source; statuses; previous = latest result up to today
             result = calculate(...); store.require_lock(); save under today's date; remember its statuses
 
-def changed_statuses(states, now) -> list[app_id]:    # those whose tuple differs from last_statuses, also if not in it
+def changed_statuses(states, plans, now) -> list[app_id]:    # those whose tuple differs from last_statuses, also if not in it
 ```
 
 `last_statuses` is empty after a start, so all applications are calculated then.
@@ -768,7 +770,7 @@ def changed_statuses(states, now) -> list[app_id]:    # those whose tuple differ
 
 ```python
 def compare_values(new, old) -> int | "not_comparable" | None:
-    None if one is missing or has no value;  "not_comparable" if their rules_version differ;  otherwise the difference
+    None if one is missing or has no value;  "not_comparable" if their rules_version differ. Both have value and rules_version;  otherwise the difference
 
 def explain_change(new_score, old_score) -> list[dict]:
     match lines of all parts by (part name, rule)
@@ -792,7 +794,7 @@ async def tick(now):
     if not await store.take_lock(): return
     for plan in load_plans(): if due and no task for this source is running: start a task collect_and_score(plan, now)
     if the UTC day has changed since the last tick: await update_results(all, now)
-    else: await update_results(changed_statuses(states, now), now)
+    else: await update_results(changed_statuses(states, plans, now), now)
     if at least an hour since the last start of it and its task isn't running: start a task reports.write_due_reports(now)
 
 async def collect_and_score(plan, now): await update_results(await collect_source(plan, now), store.now())

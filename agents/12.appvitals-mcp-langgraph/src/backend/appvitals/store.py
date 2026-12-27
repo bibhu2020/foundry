@@ -1,5 +1,6 @@
 """Everything that reads or writes the database, and the lock."""
 
+import calendar
 import secrets
 from datetime import UTC, datetime, timedelta
 
@@ -11,7 +12,14 @@ from azure.cosmos.exceptions import (
 )
 
 from appvitals.clients import cosmos_db
-from appvitals.config import KEEP_RUN_DAYS, KEEP_SNAPSHOT_DAYS, KEEP_UNKNOWN_DAYS, LOCK_MINUTES, MAX_UNKNOWN
+from appvitals.config import (
+    KEEP_RESULT_MONTHS,
+    KEEP_RUN_DAYS,
+    KEEP_SNAPSHOT_DAYS,
+    KEEP_UNKNOWN_DAYS,
+    LOCK_MINUTES,
+    MAX_UNKNOWN,
+)
 
 snapshots = cosmos_db.get_container_client("appvitals-snapshots")
 scores = cosmos_db.get_container_client("appvitals-scores")
@@ -25,6 +33,7 @@ LATEST_SNAPSHOT = (
     "ORDER BY c.used_from DESC"
 )
 WAITING = "SELECT * FROM c WHERE c.collection = @collection AND c.status = 'waiting'"
+LATEST_RESULT = "SELECT TOP 1 * FROM c WHERE c.id <= @day ORDER BY c.id DESC"
 
 OWNER = secrets.token_hex(8)  # new for each start of the program
 lock_until: datetime | None = None  # until when we hold the lock
@@ -58,6 +67,14 @@ def ttl_until(moment: datetime) -> int | None:
     """The seconds until an item expires. None if that is over: then it must not be saved."""
     seconds = int((moment - now()).total_seconds())
     return seconds if seconds > 0 else None
+
+
+def months_later(moment: datetime, months: int) -> datetime:
+    """The same day some months later, or the last day of that month if it is shorter."""
+    years, month = divmod(moment.month - 1 + months, 12)
+    year = moment.year + years
+    day = min(moment.day, calendar.monthrange(year, month + 1)[1])
+    return moment.replace(year=year, month=month + 1, day=day)
 
 
 async def save_until(container, item: dict, moment: datetime) -> None:
@@ -197,3 +214,18 @@ async def latest_snapshot(app_id: str, source: str, moment: datetime) -> dict | 
 async def waiting_snapshots(collection: str) -> list[dict]:
     """The snapshots of a collection that still wait for a decision."""
     return await run_query(snapshots, WAITING, {"collection": collection})
+
+
+# --- results. Saving needs the lock ---
+
+
+async def latest_result(app_id: str, day: str) -> dict | None:
+    """The result of this day, or of the latest day before it."""
+    found = await run_query(scores, LATEST_RESULT, {"day": day}, partition_key=app_id)
+    return found[0] if found else None
+
+
+async def save_result(result: dict, now: datetime) -> None:
+    """Save the result of a day. It replaces an earlier one of the same day."""
+    require_lock()
+    await save_until(scores, result, months_later(now, KEEP_RESULT_MONTHS))

@@ -1,0 +1,16 @@
+# The score rules. After a change, raise the version and add the new hash to tests/rules_versions.json.
+version: 1
+colors: {green: 85, amber: 70}
+incidents:
+  points: {0: 40, 1: 20, 2: 8, 3: 1}
+  minutes: 60              # the median time to mitigate may take this long
+  points_per_hour: 5
+sla: {old_days: 90, points: 2, most: 20}
+security:
+  action_high: 10
+  action_other: 3
+  critical_overdue: 15
+  high_overdue: 5
+  critical_open: 2
+web: {high: 10, medium: 3, low: 0.5}
+overall: {most: 84, problems: 2}
