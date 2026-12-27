@@ -169,7 +169,7 @@ flowchart TD
   G -->|fails| I([Stop. Loading again<br/>starts from the beginning])
 ```
 
-The replay uses the same collecting and scoring code as normal operation, with the day passed in. What would already have expired isn't saved, such as snapshots of the first days. It calls the servers directly in its own process, without HTTP. Where the story contains suspicious data, the replay rejects it, as a person would. It takes the lock (section 5), so the backend must not be running.
+The replay uses the same collecting and scoring code as normal operation, with the day passed in. What would already have expired isn't saved, such as snapshots of the first days. It calls the servers directly in its own process, without HTTP. Where the story contains suspicious data, the replay rejects it, as a person would. It takes the lock (section 5), so the backend must not be running. If the computer sleeps meanwhile, the lock expires. The replay then takes it again and repeats this day.
 
 ## 4. Service catalog
 
@@ -709,7 +709,7 @@ These are estimates. Step 6 replaces them with measured values.
 |---|---|---|
 | Reports in a month | 6 organizations, about 26 weekly and 1 monthly report, 10,000 tokens in and 4,000 out each, at 0.75 and 4.50 US dollars per million | About 0.70 US dollars |
 | One evaluation of the reports | 12 reports and the judge | Under 2 US dollars |
-| Loading 13 weeks | About 23,000 snapshots at 50 RU, with 1,000 RU/s | About 20 minutes. Slows down the other apps meanwhile |
+| Loading 13 weeks | Measured: 21,849 snapshots and 3,822 results, about 11,000 RU for each day | 30 minutes. The other apps' containers answered as fast as before |
 
 ## 16. Build order
 
@@ -736,7 +736,7 @@ Steps 0 to 5 need no AI model and cost nothing.
 | # | Question | How | Blocks step |
 |---|---|---|---|
 | 1 | Do pages open in under 2 seconds with the shared database? If not, the latest results stay in memory all the time | Measure | 5 |
-| 2 | How long does loading take, and does it disturb the other apps? | Measure | 4 |
+| 2 | How long does loading take, and does it disturb the other apps? **Answered:** 30 minutes, and simple queries of the other apps weren't slower | Measured | 4 |
 | 3 | Do harmless titles get refused by the content filter? | Count in the 12 cases | 6 |
 | 4 | Can the real servers list all records of a source, not only those of one application? If not, unknown records can't be found | Owners of the systems | 9 |
 | 5 | Which tools of the public Azure DevOps, Grafana and Azure servers can be used, and do they provide SLO results and all security alerts? | Try them with a real project | 9 |

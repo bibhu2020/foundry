@@ -10,15 +10,6 @@ from azure.cosmos.exceptions import (
     CosmosResourceNotFoundError,
 )
 
-PARTITION_KEYS = {
-    "snapshots": "app_id",
-    "scores": "app_id",
-    "reports": "period",
-    "state": "scope",
-    "feedback": "user_id",
-}
-
-
 # --- the queries of store.py. Each function does the same as the query ---
 
 
@@ -44,6 +35,7 @@ QUERIES = {
     store.LATEST_SNAPSHOT: latest_snapshot,
     store.WAITING: waiting,
     store.LATEST_RESULT: latest_result,
+    store.ALL_ITEMS: lambda items: items,
 }
 
 
@@ -106,7 +98,7 @@ class MemoryContainer:
 def use_memory() -> dict[str, MemoryContainer]:
     """Replace the five containers of the store with empty ones in memory."""
     containers = {}
-    for name, partition_field in PARTITION_KEYS.items():
+    for name, partition_field in store.PARTITION_KEYS.items():
         containers[name] = MemoryContainer(partition_field)
         setattr(store, name, containers[name])
     return containers

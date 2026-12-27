@@ -718,7 +718,7 @@ SCORE_SOURCES = {"reliability": ["icm", "slo"], "sla": ["ado"], "security": ["s3
 
 def source_status(app, source, state, plan, now) -> str:      # app_statuses gives them for all sources
     doesn't apply to the application:                         "none"
-    application not in state.apps:                            "never"
+    application not in state.apps:                            "never"   # also if its snapshot has expired
     state.waiting or state.rejected, or now - read_at > twice the schedule: "stale"
     the plan has problems, so it can't be used:               "stale"
     otherwise:                                                "fresh"
@@ -1317,8 +1317,8 @@ python -m simulated.load --replace
 
 ```python
 take the lock. Not free: "Stop the backend first."
-start = samples item. If it exists, isn't unfinished, and --replace isn't given: refuse
-delete all items of the five containers, except the lock
+if there is any item except the lock, the samples item isn't unfinished, and --replace isn't given: refuse
+delete all items of the five containers, except the lock. Renew it every 100 items
 save {"first_day": today - 90 days, "unfinished": True}
 for day in 1 to 91:
     renew the lock
@@ -1327,6 +1327,7 @@ for day in 1 to 91:
     for plan in plans: collect_source(plan with the server object instead of its address, moment, waits=())
         if state.waiting: decide(source, collection, accept=False, moment)
     update_results(all, moment)
+    NoLock (the computer was asleep, so the lock has expired): take the lock again, and repeat this day once
     print the day
 save unfinished = False; release the lock
 ```
@@ -1408,7 +1409,8 @@ They use `use_memory()`, a clock that the test moves, and scripted model answers
 | `test_reports.py` | every path of the graph; missing periods; stop between two organizations; three failed attempts; all review steps with wrong status and old etag; recreate |
 | `test_draft_plan.py` | values that may be sent and that may not; wrong first draft; wrong second draft; unknown argument; nothing is approved |
 | `test_views.py`, `test_api.py` | every endpoint for both roles; cache doesn't mix roles; every message; wrong host, origin and content type |
-| `test_simulated.py` | the story is the same each time; visible records at chosen moments; loading 3 days, stopping, and loading again |
+| `test_simulated.py` | the story is the same each time; visible records at chosen moments |
+| `test_load.py` | loading 5 days, stopping, and loading again; refusing to replace data; the backend is running; snapshots that have expired already |
 
 ## 20. Build order
 
@@ -1433,7 +1435,7 @@ Ask before step 0 (it changes Azure), before step 4 (it writes about 23,000 item
 | The queries of section 7 work in Cosmos DB, above all `ARRAY_CONTAINS` with part of an object, and `ORDER BY` with `TOP 1`. **Checked:** they work | 2 |
 | Size of the largest snapshot. An item may have at most 2 MB. **Checked:** 29 KB, an application with two SLOs | 2 |
 | Cost of saving. **Measured:** one full collection of all six sources costs about 7,200 RU for its 242 snapshots, 3,000 of them for the SLOs | 2 |
-| Duration and cost in RU of loading. If it takes longer than an hour, save snapshots only for the last 35 days, and change the design first | 4 |
+| Duration and cost in RU of loading. **Measured:** 30 minutes, about 1 million RU, so all snapshots are kept. If it takes longer than an hour, save snapshots only for the last 35 days, and change the design first | 4 |
 | Speed of `compliance`, which reads 126 snapshots | 5 |
 | How six servers stop with Ctrl+C. In a small trial, stopping printed long error messages that mean nothing | 1 |
 | The fixed output structures `Texts` and `Draft` are accepted by the model | 6, 7 |

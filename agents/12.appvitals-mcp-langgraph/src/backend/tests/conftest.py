@@ -13,7 +13,7 @@ from datetime import UTC, datetime
 
 import pytest
 from appvitals import store
-from simulated.memory import PARTITION_KEYS, use_memory
+from simulated.memory import use_memory
 
 
 class Clock:
@@ -36,7 +36,7 @@ def clock(monkeypatch):
 @pytest.fixture
 def containers(monkeypatch):
     """Empty containers in memory, by name. Afterwards the store has its own ones again."""
-    for name in PARTITION_KEYS:
+    for name in store.PARTITION_KEYS:
         monkeypatch.setattr(store, name, getattr(store, name))  # remembers the original
     monkeypatch.setattr(store, "lock_until", None)
     return use_memory()

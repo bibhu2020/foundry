@@ -27,6 +27,14 @@ reports = cosmos_db.get_container_client("appvitals-reports")
 state = cosmos_db.get_container_client("appvitals-state")
 feedback = cosmos_db.get_container_client("appvitals-feedback")
 
+PARTITION_KEYS = {
+    "snapshots": "app_id",
+    "scores": "app_id",
+    "reports": "period",
+    "state": "scope",
+    "feedback": "user_id",
+}
+
 # The queries are constants, because simulated/memory.py recognizes them
 LATEST_SNAPSHOT = (
     "SELECT TOP 1 * FROM c WHERE c.source = @source AND c.status = 'used' AND c.used_from <= @moment "
@@ -34,6 +42,7 @@ LATEST_SNAPSHOT = (
 )
 WAITING = "SELECT * FROM c WHERE c.collection = @collection AND c.status = 'waiting'"
 LATEST_RESULT = "SELECT TOP 1 * FROM c WHERE c.id <= @day ORDER BY c.id DESC"
+ALL_ITEMS = "SELECT * FROM c"
 
 OWNER = secrets.token_hex(8)  # new for each start of the program
 lock_until: datetime | None = None  # until when we hold the lock
@@ -142,6 +151,42 @@ async def read_first_day() -> str | None:
     """The date of day 1 of the made-up data, or None if nothing was loaded yet."""
     item = await read_or_none(state, "start", "samples")
     return item["first_day"] if item else None
+
+
+async def is_unfinished() -> bool:
+    """Whether loading the made-up data has stopped halfway."""
+    item = await read_or_none(state, "start", "samples")
+    return item is not None and item["unfinished"]
+
+
+async def save_start(first_day: str, unfinished: bool) -> None:
+    """Save the date of day 1, and whether loading is still running."""
+    require_lock()
+    await state.upsert_item({"id": "start", "scope": "samples", "first_day": first_day, "unfinished": unfinished})
+
+
+async def is_empty() -> bool:
+    """Whether there is nothing in our containers, apart from the lock."""
+    for name in PARTITION_KEYS:
+        items = await run_query(globals()[name], ALL_ITEMS, {})
+        if any(item["id"] != "lock" for item in items):
+            return False
+    return True
+
+
+async def delete_everything() -> int:
+    """Empty our five containers, apart from the lock. Returns the number of deleted items."""
+    deleted = 0
+    for name, partition_field in PARTITION_KEYS.items():
+        container = globals()[name]
+        for item in await run_query(container, ALL_ITEMS, {}):
+            if item["id"] != "lock":
+                if deleted % 100 == 0 and not await take_lock():  # many items take longer than the lock lasts
+                    raise NoLock
+                require_lock()
+                await container.delete_item(item["id"], partition_key=item[partition_field])
+                deleted += 1
+    return deleted
 
 
 # --- the state of the sources. Saving needs the lock ---

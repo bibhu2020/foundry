@@ -522,17 +522,20 @@ async def update_results(app_ids: list[str], now: datetime) -> None:
 
 async def update_result(app: App, states: dict, plans: dict[str, Plan], rules: dict, now: datetime) -> None:
     """Calculate one application, and save its result of today."""
-    statuses = app_statuses(app, states, plans, now)
+    known = app_statuses(app, states, plans, now)
+    statuses = dict(known)
     records = {}
-    for source, status in statuses.items():
+    for source, status in known.items():
         snapshot = None if status in ("none", "never") else await store.latest_snapshot(app.id, source, now)
         records[source] = snapshot["records"] if snapshot else None
+        if status == "fresh" and snapshot is None:
+            statuses[source] = "never"  # its snapshot has expired
     left_out = 0
     for state in states.values():
         left_out += sum(entry["app_id"] == app.id for entry in state["incomplete"])
     previous = await store.latest_result(app.id, now.date().isoformat())
     await store.save_result(calculate(app, records, statuses, left_out, previous, now, rules), now)
-    last_statuses[app.id] = statuses
+    last_statuses[app.id] = known
 
 
 def changed_statuses(states: dict[str, dict], plans: dict[str, Plan], now: datetime) -> list[str]:
