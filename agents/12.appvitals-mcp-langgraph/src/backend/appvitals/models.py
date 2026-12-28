@@ -21,6 +21,8 @@ WEB_ISSUE = {"required": ["id", "type", "severity", "title", "first_seen"], "opt
 # The date without which a record can't be scored. For vulnerabilities, only critical and high ones need it
 NEEDED_DATE = {"request": "sla_at", "action_item": "due_at", "vulnerability": "fix_by"}
 
+SOURCE_NAME = r"^[a-z0-9]+$"
+SCHEDULE = r"^(hourly|every 4 hours|daily ([01]\d|2[0-3]):[0-5]\d)$"
 Kind = Literal["incident", "slo_day", "request", "action_item", "vulnerability", "web_scan", "other"]
 
 
@@ -48,10 +50,10 @@ class Plan(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    source: str = Setting(pattern=r"^[a-z0-9]+$")
+    source: str = Setting(pattern=SOURCE_NAME)
     version: int
     server: str
-    schedule: str = Setting(pattern=r"^(hourly|every 4 hours|daily ([01]\d|2[0-3]):[0-5]\d)$")
+    schedule: str = Setting(pattern=SCHEDULE)
     tool: str
     arguments: dict[str, str | int | bool] = {}
     ids_argument: str

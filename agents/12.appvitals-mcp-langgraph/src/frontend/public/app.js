@@ -19,6 +19,11 @@ const SOURCES = {
   web: "Web compliance",
 };
 
+// A source that was added later has no title here
+function sourceName(source) {
+  return SOURCES[source] ?? source;
+}
+
 const view = document.getElementById("view");
 let lastShown = 0; // counts the pages, so that a slow one can't replace a newer one
 let me = { role: "everyone", has_lock: true };

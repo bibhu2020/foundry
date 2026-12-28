@@ -61,7 +61,7 @@ The code blocks are **pseudocode**: names, order and rules are meant exactly, sy
         servers.py        the six MCP servers, and the small test server
         load.py           replays the 13 weeks
         memory.py         the database in memory, for tests and evaluation
-      evals/              results.py (prints and saves results), expected.py, collecting.py, scores.py, safety.py, reports.py, speed.py, report.py, feedback.py
+      evals/              results.py (prints and saves results), expected.py, collecting.py, scores.py, safety.py, reports.py, drafting.py, speed.py, report.py, feedback.py
       tests/              one file per module, conftest.py
     frontend/
       package.json, server.js
@@ -1027,7 +1027,7 @@ Fields are a list here, because the model's fixed output structure doesn't allow
 
 `check`: build a `Plan` from the draft and the arguments of the command, `check_plan`, every `from_field` must exist in the sample, `next_page_at` in the answer, `page_argument` in the tool's `input_schema`, and all sample records must convert.
 
-If it is right, save `data/plans/{source}.yaml`, show the first 5 converted records on the developer's screen, and say: `Saved, but not approved. Read the file, add the IDs to the catalog, then run: python -m appvitals.plans approve {source}`. An existing file is replaced only after a question, and gets the next version. If it is still wrong, show the problems and save nothing.
+If it is right, save `data/plans/{source}.yaml`, show the first 5 converted records on the developer's screen, and say: `Saved, but not approved. Read the file, add the IDs to the catalog, then run: python -m appvitals.plans approve {source}`. An existing file is replaced only after a question, which comes before the model is asked, and gets the next version. The AI gets the names of the tool and its arguments, but not the description. If it is still wrong, show the problems and save nothing.
 
 ## 14. Prompts (`prompts.py`)
 
@@ -1102,7 +1102,7 @@ Converters:
 Mark a field as optional only if it is one of our optional fields. Never use a field that holds the name or email address of a person. If you get problems of your last draft, correct them.
 ```
 
-`{kinds}` and `{converters}` are filled from `KINDS` and the table in section 6.
+`{kinds}` and `{converters}` are filled from `KINDS`, `WEB_ISSUE` and a short form of the table in section 6.
 
 **`JUDGE_PROMPT`** (evaluation)
 
@@ -1230,6 +1230,7 @@ Plain JavaScript without a build step. `app.js` has the helpers `request` and `e
 | Outcomes of a refresh | done: `Updated`, busy: `Is being collected right now`, waiting: `Waits for a decision`, checking: `Returned nothing. The whole source is being checked`, failed: `Couldn't be read` |
 
 - **Charts** (`charts.js`): one function draws lines as SVG. A day without data makes a gap, not a line to the next point. A change of `rules_version` draws a dashed vertical line with "new rules". Below the chart, the values are available as a table.
+- **A source that was added later** has no title in `app.js`, so its short name is shown (`sourceName`).
 - **Colors:** each score shows its number and the word. Contrast at least 4.5 to 1. Tables have headers with `scope`, and everything works with the keyboard.
 - **The form for a wrong score** says: `Please don't write names of persons. CVE numbers and email addresses are removed.`
 - **While loading,** a page keeps its frame and shows "Loading …". A slow answer never replaces a newer page (`lastShown`, as in AICA).
@@ -1315,7 +1316,7 @@ python -m simulated.servers --problem s360=empty             also: icm=error, we
 python -m simulated.servers --with-test-source               also the test source on port 8207
 ```
 
-The **test source** has the tool `list_items` with `item_key`, `service`, `summary`, `status`, `due`, `downtime_hours` and `reporter_email`, 30 records for 5 applications. It is used for the check of N11 and of the AI draft.
+The **test source** has the tool `list_items` with `item_key`, `service`, `summary`, `status`, `due`, `downtime_hours` and `reporter_email`, 30 records for 5 applications, 20 on a page. It is used for the check of N11 and of the AI draft.
 
 ### Loading (`load.py`)
 
@@ -1359,6 +1360,7 @@ Each part is a program that prints lines such as `ok      Scores: 26,754 of 26,7
 | `collecting`, `scores` | the database in memory | free |
 | `safety` | in memory, and the model for hidden instructions | under 0.50 US dollars. `--free` leaves the model out |
 | `reports` | in memory, model and judge | under 2 US dollars. `--free` checks only the figures and the times |
+| `drafting` | in memory, the test source over HTTP, and the model. It works in a copy of the plans and the catalog | about 0.01 US dollars |
 | `speed` | the real database, only reading and refreshing | free |
 
 `python -m evals.report` runs them all and writes `.results/report.md` with every target, result and number of cases. `python -m evals.report tests collecting scores` runs only the free ones.
@@ -1447,7 +1449,7 @@ Ask before step 0 (it changes Azure), before step 4 (it writes about 23,000 item
 | Duration and cost in RU of loading. **Measured:** 30 minutes, about 1 million RU, so all snapshots are kept. If it takes longer than an hour, save snapshots only for the last 35 days, and change the design first | 4 |
 | Speed of `compliance`, which reads 126 snapshots. **Measured:** at most 1.5 seconds with an empty cache, otherwise about 0.01 | 5 |
 | How six servers stop with Ctrl+C. In a small trial, stopping printed long error messages that mean nothing | 1 |
-| The fixed output structures `Texts` and `Draft` are accepted by the model. **Checked for `Texts`:** yes | 6, 7 |
+| The fixed output structures `Texts` and `Draft` are accepted by the model. **Checked:** yes, both | 6, 7 |
 | How often the content filter refuses titles. **Measured:** never, in 7 requests with all 10 planted instructions | 6 |
-| AI texts of the 12 cases. **Measured twice:** the judge supports 187 of 214 sentences (87%), and 168 of 187 (90%) after clearer words for late requests and a rule against judgments. Both are below the target of 95%. Most of the rest are causes such as "is amber because SLA is 63", which the facts don't state in these words. In the second run, one report lost all 6 texts about causes, for an unknown reason. The review is there for such cases | 6 |
+| AI texts of the 12 cases. **Measured twice:** the judge supports 187 of 214 sentences (87%), and 168 of 187 (90%) after clearer words for late requests and a rule against judgments. Both are below the target of 95%. Most of the rest are causes such as "is amber because SLA is 63", which the facts don't state in these words. In the second run, one report lost all 6 texts about causes, for an unknown reason. The review is there for such cases. **Accepted** for the first version on 27 December 2026 | 6 |
 | Cost of the reports. **Measured:** 0.30 and 0.39 US dollars a month. One set takes 2 to 3 minutes | 6 |

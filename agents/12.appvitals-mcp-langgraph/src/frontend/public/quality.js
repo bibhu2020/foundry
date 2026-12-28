@@ -31,7 +31,7 @@ function qualitySection(source, names) {
   if (source.never.length > 0) {
     facts.push([`Not read yet (${source.never.length})`, listNames(source.never)]);
   }
-  const content = [element("h3", "", SOURCES[source.name] ?? source.name)];
+  const content = [element("h3", "", sourceName(source.name))];
   if (source.waiting) {
     content.push(waitingBox(source));
   }
@@ -85,7 +85,7 @@ function waitingBox(source) {
     "now have none. The source may be broken. Until you decide, the old data stays.";
   const decide = async (accept) => {
     await request(`/quality/${source.name}/decision`, { collection, accept });
-    await showView([`${SOURCES[source.name]}: ${accept ? "the new data is used now" : "the new data was rejected"}`]);
+    await showView([`${sourceName(source.name)}: ${accept ? "the new data is used now" : "the new data was rejected"}`]);
   };
   const buttons = [
     makeButton("Use this data", "Saving …", () => decide(true)),

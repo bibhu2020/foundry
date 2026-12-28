@@ -34,7 +34,7 @@ function makeActions(app) {
     const shown = lastShown;
     const outcomes = await request(`/apps/${app.id}/refresh`, {});
     if (shown === lastShown) {
-      await showView(Object.entries(outcomes).map(([source, outcome]) => `${SOURCES[source]}: ${OUTCOMES[outcome]}`));
+      await showView(Object.entries(outcomes).map(([source, outcome]) => `${sourceName(source)}: ${OUTCOMES[outcome]}`));
     }
   });
   refresh.querySelector("button").disabled = !me.has_lock;
@@ -151,11 +151,11 @@ function openItems(app) {
       continue; // daily results have no open items
     }
     if (open.hidden) {
-      content.push(element("p", "", `${SOURCES[name]}: ${open.count}. Details are only for the security role.`));
+      content.push(element("p", "", `${sourceName(name)}: ${open.count}. Details are only for the security role.`));
     } else if (open.count === 0) {
-      content.push(element("p", "", `${SOURCES[name]}: none`));
+      content.push(element("p", "", `${sourceName(name)}: none`));
     } else {
-      content.push(makeDetails(`${SOURCES[name]}: ${open.count}`, openTable(app, name, open.items)));
+      content.push(makeDetails(`${sourceName(name)}: ${open.count}`, openTable(app, name, open.items)));
     }
   }
   return content;
@@ -169,7 +169,7 @@ function openTable(app, source, items) {
     item.since ? showDay(item.since) : "–",
     showDue(item),
   ]);
-  return makeTable(SOURCES[source], ["Record", "Title", "Severity", "Since", "Due"], rows);
+  return makeTable(sourceName(source), ["Record", "Title", "Severity", "Since", "Due"], rows);
 }
 
 function showDue(item) {
@@ -182,7 +182,7 @@ function showDue(item) {
 
 function sourceTable(app) {
   const rows = app.sources.map((source) => [
-    SOURCES[source.name],
+    sourceName(source.name),
     SOURCE_STATUS[source.status],
     source.read_at ? showTime(source.read_at) : "–",
     source.ids.length > 0 ? source.ids.join(", ") : "Only for the security role",
@@ -204,7 +204,7 @@ async function showRecord(appId, source, record) {
     }
   }
   const content = [
-    element("h2", "", `${SOURCES[source]}: ${shown.record.id}`),
+    element("h2", "", `${sourceName(source)}: ${shown.record.id}`),
     element("p", "", "Record of ", [makeLink(`#/app/${appId}`, shown.app)]),
     makeTable(`As collected on ${showTime(shown.collected_at)}`, ["Field", "Value"], rows),
   ];

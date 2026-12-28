@@ -2,6 +2,7 @@
 
 python -m simulated.servers
 python -m simulated.servers --problem s360=empty     also: error, slow. Can be given several times
+python -m simulated.servers --with-test-source       also a small seventh source, to try adding one
 """
 
 import argparse
@@ -20,6 +21,7 @@ from mcp.types import ToolAnnotations
 from pydantic import BaseModel
 
 PORTS = {"icm": 8201, "slo": 8202, "ado": 8203, "s360": 8204, "governance": 8205, "web": 8206}
+TEST_PORT = 8207
 PROBLEM_KINDS = ("empty", "error", "slow")
 PAGE_SIZE = 500
 SLOW_SECONDS = 60
@@ -443,19 +445,79 @@ async def get_latest_scans(properties: list[str] | None = None, cursor: str | No
     return Scans(scans=page, next_cursor=next_cursor)
 
 
+# --- the test source: a seventh source, to try adding one ---
+
+TEST_SERVICES = ("test-checkout", "test-search", "test-portal", "test-routes", "test-chat")
+TEST_PAGE_SIZE = 20  # so that its 30 records need two pages
+
+
+class TestItem(BaseModel):
+    item_key: str
+    service: str
+    summary: str
+    status: str
+    due: str | None
+    downtime_hours: float
+    reporter_email: str
+
+
+class TestItems(BaseModel):
+    items: list[TestItem]
+    next_cursor: str | None
+
+
+def make_test_items(today: date) -> list[dict]:
+    """6 records for each of the 5 services. Every fifth has no due date."""
+    items = []
+    for number in range(30):
+        due = None if number % 5 == 4 else (today + timedelta(days=number - 10)).isoformat()
+        items.append(
+            {
+                "item_key": f"TEST-{number + 1}",
+                "service": TEST_SERVICES[number % len(TEST_SERVICES)],
+                "summary": f"Check number {number + 1} of the test source",
+                "status": ("Open", "In progress", "Blocked")[number % 3],
+                "due": due,
+                "downtime_hours": number % 4 * 0.75,
+                "reporter_email": "reporter@contoso.example",
+            }
+        )
+    return items
+
+
+test_server = MCPServer("test", log_level="WARNING")
+
+
+@test_server.tool(annotations=ONLY_READS)
+async def list_items(services: list[str] | None = None, days: int = 30, cursor: str | None = None) -> TestItems:
+    """Checks that are due in the next days, or that have no date."""
+    last = (clock().date() + timedelta(days=days)).isoformat()
+    found = []
+    for item in make_test_items(clock().date()):
+        if is_wanted(item["service"], services) and (item["due"] is None or item["due"] <= last):
+            found.append(item)
+    start = int(cursor or 0)
+    end = start + TEST_PAGE_SIZE
+    return TestItems(items=found[start:end], next_cursor=str(end) if end < len(found) else None)
+
+
 # --- command line ---
 
 
-async def run_all() -> None:
+async def run_server(server: MCPServer, port: int) -> None:
+    """Run one server until it is stopped."""
+    await server.run_streamable_http_async(host="127.0.0.1", port=port, stateless_http=True, json_response=True)
+
+
+async def run_all(with_test_source: bool) -> None:
     """Run all servers in this program until it is stopped."""
     running = []
     for source, server in SERVERS.items():
         print(f"{source}: http://127.0.0.1:{PORTS[source]}/mcp")
-        running.append(
-            server.run_streamable_http_async(
-                host="127.0.0.1", port=PORTS[source], stateless_http=True, json_response=True
-            )
-        )
+        running.append(run_server(server, PORTS[source]))
+    if with_test_source:
+        print(f"test: http://127.0.0.1:{TEST_PORT}/mcp")
+        running.append(run_server(test_server, TEST_PORT))
     try:
         await asyncio.gather(*running)
     finally:
@@ -474,9 +536,11 @@ def main() -> None:
     """Read the command line, and run the servers."""
     parser = argparse.ArgumentParser(description="The six simulated MCP servers")
     parser.add_argument("--problem", action="append", type=read_problem, default=[], help="such as s360=empty")
-    problems.update(parser.parse_args().problem)
+    parser.add_argument("--with-test-source", action="store_true", help="also a small seventh source")
+    arguments = parser.parse_args()
+    problems.update(arguments.problem)
     try:
-        asyncio.run(run_all())
+        asyncio.run(run_all(arguments.with_test_source))
     except KeyboardInterrupt:
         print("Stopped")
 
