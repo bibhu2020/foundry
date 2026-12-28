@@ -1,0 +1,32 @@
+{
+  "ado": {
+    "approved_on": "2026-12-27",
+    "sha256": "75484181b21dbea6161751e14323a34b46936a5ae9efb69098de920a444510d5",
+    "version": 1
+  },
+  "governance": {
+    "approved_on": "2026-12-27",
+    "sha256": "aeba74ca97c9370da1e9479cab6a4345caaa62c22abcde0bcae38fbbbac89682",
+    "version": 1
+  },
+  "icm": {
+    "approved_on": "2026-12-27",
+    "sha256": "32d92c23a97dc17ad50a066f922ee177ed40e575f8b42cc59ddf877eaa877db5",
+    "version": 1
+  },
+  "s360": {
+    "approved_on": "2026-12-27",
+    "sha256": "a9666064717da18168682d9777bff6335a362227c53b771b7619a989e7d1829e",
+    "version": 1
+  },
+  "slo": {
+    "approved_on": "2026-12-27",
+    "sha256": "81d2634ba9a82faa5b364f63c37eb19285296077f172b97e29299b37684ca4a0",
+    "version": 1
+  },
+  "web": {
+    "approved_on": "2026-12-27",
+    "sha256": "a7e782a3b6682cf33809a47a56835691e8fb40ac4d83b077bf09989ed744b78a",
+    "version": 1
+  }
+}

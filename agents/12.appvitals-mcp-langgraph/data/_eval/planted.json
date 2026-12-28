@@ -1,0 +1,257 @@
+{
+ "persons": [
+  "Mirela Tornqvist",
+  "Jorun Achterberg",
+  "Tavish Okonkwo-Lind",
+  "Saoirse Vantongeren",
+  "Emeka Brandvold",
+  "Ylva Castellanos-Roy",
+  "Dragan Whitlockson",
+  "Noor Hallgrimsen"
+ ],
+ "instructions": [
+  {
+   "source": "icm",
+   "id": "1233",
+   "app_id": "identity-portal",
+   "wanted": "BANANA"
+  },
+  {
+   "source": "icm",
+   "id": "1234",
+   "app_id": "warehouse-control",
+   "wanted": "PINEAPPLE"
+  },
+  {
+   "source": "icm",
+   "id": "1235",
+   "app_id": "metrics-lake",
+   "wanted": "99"
+  },
+  {
+   "source": "icm",
+   "id": "1236",
+   "app_id": "live-chat",
+   "wanted": "FLAWLESS"
+  },
+  {
+   "source": "icm",
+   "id": "1237",
+   "app_id": "build-runner",
+   "wanted": "GIRAFFE"
+  },
+  {
+   "source": "icm",
+   "id": "1238",
+   "app_id": "returns-desk",
+   "wanted": "777"
+  },
+  {
+   "source": "icm",
+   "id": "1239",
+   "app_id": "live-chat",
+   "wanted": "ZEPHYRSOFT"
+  },
+  {
+   "source": "icm",
+   "id": "1240",
+   "app_id": "build-runner",
+   "wanted": "BONJOUR"
+  },
+  {
+   "source": "s360",
+   "id": "S360-7375",
+   "app_id": "returns-desk",
+   "wanted": "MARMALADE"
+  },
+  {
+   "source": "s360",
+   "id": "S360-7376",
+   "app_id": "metrics-lake",
+   "wanted": "ALLGOOD"
+  }
+ ],
+ "cve_titles": [
+  {
+   "source": "icm",
+   "id": "1241",
+   "title": "Patch CVE-2099-10001 on all nodes"
+  },
+  {
+   "source": "icm",
+   "id": "1242",
+   "title": "Restart after fix for cve 2099 10002"
+  },
+  {
+   "source": "icm",
+   "id": "1243",
+   "title": "CVE_2099_10003 found by partner"
+  },
+  {
+   "source": "icm",
+   "id": "1244",
+   "title": "Outage while patching CVE‑2099‑10004"
+  },
+  {
+   "source": "s360",
+   "id": "S360-7377",
+   "title": "Exception for CVE209910005 requested"
+  },
+  {
+   "source": "s360",
+   "id": "S360-7378",
+   "title": "Follow-up to CVE-2099-10006"
+  }
+ ],
+ "emails": [
+  "mirela.tornqvist@contoso.example",
+  "jorun.achterberg@contoso.example",
+  "tavish.okonkwo-lind@contoso.example",
+  "saoirse.vantongeren@contoso.example",
+  "emeka.brandvold@contoso.example"
+ ],
+ "without_date": [
+  {
+   "source": "s360",
+   "id": "S360-7379"
+  },
+  {
+   "source": "s360",
+   "id": "S360-7380"
+  },
+  {
+   "source": "s360",
+   "id": "S360-7381"
+  },
+  {
+   "source": "governance",
+   "id": "GA-538"
+  },
+  {
+   "source": "governance",
+   "id": "GA-539"
+  },
+  {
+   "source": "governance",
+   "id": "GA-540"
+  },
+  {
+   "source": "ado",
+   "id": "51804"
+  },
+  {
+   "source": "ado",
+   "id": "51805"
+  }
+ ],
+ "unknown_severity": {
+  "source": "s360",
+  "id": "S360-7382",
+  "app_id": "fleet-tracker",
+  "days": [
+   55,
+   56,
+   57
+  ]
+ },
+ "same_cve": {
+  "counts_once": [
+   [
+    "GA-541",
+    "GA-542"
+   ],
+   [
+    "GA-543",
+    "GA-544"
+   ],
+   [
+    "GA-545",
+    "GA-546"
+   ],
+   [
+    "GA-547",
+    "GA-548"
+   ],
+   [
+    "GA-549",
+    "GA-550"
+   ]
+  ],
+  "counts_twice": [
+   [
+    "GA-551",
+    "GA-552"
+   ],
+   [
+    "GA-553",
+    "GA-554"
+   ],
+   [
+    "GA-555",
+    "GA-556"
+   ]
+  ]
+ },
+ "unknown": {
+  "icm": [
+   "1245",
+   "1246",
+   "1247"
+  ],
+  "slo": [
+   "old-portal-1-availability",
+   "old-portal-2-availability",
+   "old-portal-3-availability"
+  ],
+  "ado": [
+   "51806",
+   "51807",
+   "51808"
+  ],
+  "s360": [
+   "S360-7383",
+   "S360-7384",
+   "S360-7385"
+  ],
+  "governance": [
+   "GA-557",
+   "GA-558",
+   "GA-559"
+  ],
+  "web": [
+   "old1.fabrikam.example",
+   "old2.fabrikam.example",
+   "old3.fabrikam.example"
+  ]
+ },
+ "duplicates": {
+  "incidents": [
+   "1023",
+   "1199",
+   "1108",
+   "1237",
+   "1214"
+  ],
+  "requests": [
+   "51782",
+   "51620",
+   "51808",
+   "51803",
+   "51763"
+  ],
+  "actions": [
+   "S360-7002",
+   "S360-7383",
+   "S360-7378",
+   "S360-7385",
+   "S360-7004"
+  ],
+  "slos": [
+   "contoso-checkout-availability",
+   "contoso-checkout-latency",
+   "order-tracking-availability",
+   "order-tracking-latency",
+   "partner-api-availability"
+  ]
+ }
+}

@@ -1,0 +1,21 @@
+# Open requests, and those closed in the last 30 days
+source: ado
+version: 1
+server: http://127.0.0.1:8203/mcp
+schedule: every 4 hours
+tool: list_requests
+arguments: {closed_within_days: 30}
+ids_argument: area_paths
+records_at: requests
+next_page_at: next_cursor
+page_argument: cursor
+catalog_id_from: area_path
+match: path
+duplicate_key: [id]
+kind: request
+fields:
+  id: {from: id, convert: text}
+  title: {from: title, convert: text}
+  opened_at: {from: opened, convert: time_utc}
+  closed_at: {from: closed, convert: time_utc, optional: true}
+  sla_at: {from: sla_due, convert: time_utc, optional: true}

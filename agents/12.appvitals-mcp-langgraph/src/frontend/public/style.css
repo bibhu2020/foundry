@@ -1,0 +1,476 @@
+/* Quiet colors, so that green, amber and red stand out. */
+:root {
+  color-scheme: light dark;
+  --page: light-dark(#ffffff, #10191b);
+  --side: light-dark(#e6eff0, #1a282b);
+  --ink: light-dark(#14262a, #e3eced);
+  --muted: light-dark(#4d6368, #9fb3b7);
+  --line: light-dark(#cbd9db, #33474b);
+  --main: light-dark(#0b5a63, #7fd0d6);
+  --warn: light-dark(#fdeccb, #42300c);
+  --warn-ink: light-dark(#5e3a00, #f6d08a);
+  --good: light-dark(#d8f0de, #143a22);
+  --good-ink: light-dark(#14532d, #9fe3b4);
+  --bad: light-dark(#fbdcd8, #4d1a17);
+  --bad-ink: light-dark(#8c1d18, #ffb4ac);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  color: var(--ink);
+  background: var(--page);
+  font: 1rem/1.5 "Avenir Next", "Segoe UI", system-ui, sans-serif;
+}
+
+button,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+  background: var(--page);
+}
+
+:focus-visible {
+  outline: 3px solid var(--main);
+  outline-offset: 2px;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+a {
+  color: var(--main);
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+h1 {
+  font-size: 1.25rem;
+}
+
+h2 {
+  margin-bottom: 0.25rem;
+  font-size: 1.7rem;
+}
+
+h3 {
+  margin-top: 2.5rem;
+  font-size: 1.25rem;
+}
+
+.muted {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.failure {
+  color: var(--bad-ink);
+}
+
+.summary {
+  margin: 0 0 1rem;
+  font-size: 1.1rem;
+}
+
+.notice {
+  margin: 0 0 1rem;
+  padding: 0.6rem 1rem;
+  border-radius: 6px;
+  color: var(--warn-ink);
+  background: var(--warn);
+}
+
+h3 + .notice {
+  margin-top: 0.75rem;
+}
+
+ul.notice {
+  list-style: none;
+}
+
+/* Header */
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 2rem;
+  padding: 0.6rem 1.5rem;
+  background: var(--side);
+}
+
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
+
+nav a {
+  padding: 0.3rem 0.7rem;
+  border-radius: 6px;
+  color: inherit;
+  text-decoration: none;
+}
+
+nav a:hover {
+  text-decoration: underline;
+}
+
+nav a[aria-current="page"] {
+  background: var(--page);
+  font-weight: 600;
+}
+
+#role {
+  margin: 0 0 0 auto;
+  font-size: 0.875rem;
+}
+
+#no-lock {
+  margin: 0;
+  padding: 0.5rem 1.5rem;
+  color: var(--warn-ink);
+  background: var(--warn);
+}
+
+#no-lock:empty {
+  display: none;
+}
+
+main {
+  max-width: 84rem;
+  margin: 0 auto;
+  padding: 1.5rem 1.5rem 4rem;
+}
+
+main:focus {
+  outline: none; /* it only takes the focus so that screen readers start here */
+}
+
+/* Filters, buttons and forms */
+.filters,
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.filters select {
+  margin-left: 0.5rem;
+}
+
+select,
+textarea,
+button {
+  padding: 0.35rem 0.7rem;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
+}
+
+button {
+  border-color: var(--main);
+  color: var(--main);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.action .failure:not(:empty) {
+  margin-left: 0.6rem;
+}
+
+.wrong-score {
+  max-width: 40rem;
+  margin: 0 0 1.5rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.wrong-score label {
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.wrong-score select,
+.wrong-score textarea {
+  display: block;
+  width: 100%;
+  margin-top: 0.25rem;
+}
+
+/* Tables */
+.wide {
+  position: relative;
+  overflow-x: auto;
+  margin: 1.25rem 0;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  padding-bottom: 0.4rem;
+  font-weight: 600;
+  text-align: left;
+}
+
+th,
+td {
+  padding: 0.4rem 1rem 0.4rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: baseline;
+}
+
+th {
+  font-weight: 400;
+}
+
+thead th {
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+tbody tr:hover {
+  background: var(--side);
+}
+
+.records {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+ul.records:has(a) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.9rem;
+}
+
+/* Scores always show their number and the word too */
+.score,
+.mark,
+.due {
+  display: inline-block;
+  padding: 0 0.5rem;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.mark {
+  margin-right: 0.4rem;
+  border: 1px solid currentcolor;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+
+h2 .mark {
+  margin-left: 0.75rem;
+  vertical-align: middle;
+}
+
+.green {
+  color: var(--good-ink);
+  background: var(--good);
+}
+
+.amber,
+.due_soon {
+  color: var(--warn-ink);
+  background: var(--warn);
+}
+
+.red,
+.overdue {
+  color: var(--bad-ink);
+  background: var(--bad);
+}
+
+summary {
+  padding: 0.3rem 0;
+  cursor: pointer;
+}
+
+/* Charts */
+.charts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+  gap: 1.25rem 2rem;
+  margin: 1rem 0;
+}
+
+figure {
+  max-width: 34rem;
+  margin: 0;
+}
+
+figcaption {
+  font-weight: 600;
+}
+
+figcaption .muted {
+  font-weight: 400;
+}
+
+svg text {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+svg .grid {
+  stroke: var(--line);
+}
+
+svg .line {
+  fill: none;
+  stroke: var(--main);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+svg .point {
+  fill: var(--main);
+}
+
+svg .new-rules {
+  stroke: var(--muted);
+  stroke-dasharray: 4 3;
+}
+
+/* Reports */
+article {
+  max-width: 72rem;
+}
+
+article textarea {
+  display: block;
+  width: 100%;
+  max-width: 48rem;
+  margin: 0.4rem 0;
+}
+
+article section > p {
+  max-width: 48rem;
+}
+
+h4 {
+  margin: 1.5rem 0 0;
+  font-size: 1.05rem;
+}
+
+.explained h3 {
+  margin-top: 1.25rem;
+  font-size: 1.05rem;
+}
+
+.explained h3 .mark {
+  margin-left: 0.6rem;
+}
+
+.explained p,
+.changes {
+  margin: 0.25rem 0;
+}
+
+.review label {
+  display: block;
+  margin: 0.5rem 0;
+}
+
+.stars {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.stars button {
+  padding: 0 0.3rem;
+  border: 0;
+  font-size: 1.5rem;
+  line-height: 2rem;
+}
+
+/* The weekly report fits one printed page */
+@media print {
+  :root {
+    color-scheme: light;
+    font-size: 7.5pt;
+  }
+
+  @page {
+    size: A4;
+    margin: 9mm;
+  }
+
+  header,
+  #no-lock,
+  .review,
+  .notice,
+  details {
+    display: none;
+  }
+
+  main {
+    padding: 0;
+  }
+
+  body {
+    line-height: 1.25;
+  }
+
+  .wide {
+    margin: 0.4rem 0;
+    overflow: visible;
+  }
+
+  th,
+  td {
+    padding-block: 0.05rem;
+  }
+
+  h2 {
+    font-size: 1.7rem;
+  }
+
+  article h3,
+  .explained h3 {
+    margin-top: 0.5rem;
+    font-size: 1.15rem;
+  }
+
+  article p {
+    margin: 0.15rem 0;
+  }
+
+  article section > p {
+    max-width: none;
+  }
+
+  .weekly .changes {
+    display: none; /* the text says the same */
+  }
+
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+}

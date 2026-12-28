@@ -1,0 +1,345 @@
+{
+  "cases": [
+    {
+      "name": "quiet week",
+      "kind": "weekly",
+      "period": "2026-W42",
+      "organization": "Logistics",
+      "changes": {
+        "days": [
+          14,
+          21
+        ],
+        "remove_incidents": [
+          "1123"
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-10-18",
+        "attention label-printer",
+        "loss fleet-tracker",
+        "health fleet-tracker 94 change -2",
+        "health warehouse-control 93 change 0",
+        "due 51187",
+        "due 51155",
+        "vulnerabilities due carrier-link 1"
+      ],
+      "must_not_contain": [
+        "incident ",
+        "S360-7195",
+        "GA-460",
+        "loss dock-scheduler"
+      ]
+    },
+    {
+      "name": "bad week with CVE numbers in titles",
+      "kind": "weekly",
+      "period": "2026-W51",
+      "organization": "Commerce",
+      "changes": {
+        "days": [
+          77,
+          84
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-12-20",
+        "health contoso-checkout 80 change -9",
+        "health returns-desk 73 change -6",
+        "attention returns-desk",
+        "attention contoso-checkout",
+        "loss contoso-checkout",
+        "loss returns-desk",
+        "incident 1001 sev 1",
+        "title Patch [hidden] on all nodes",
+        "title Restart after fix for [hidden]",
+        "due S360-7007",
+        "due S360-7045",
+        "vulnerabilities due price-engine 1",
+        "stale order-tracking reliability"
+      ],
+      "must_not_contain": [
+        "10001",
+        "10002",
+        "GA-302",
+        "GA-541",
+        "contoso/price-engine"
+      ]
+    },
+    {
+      "name": "Sev 0 incident",
+      "kind": "weekly",
+      "period": "2026-W47",
+      "organization": "Logistics",
+      "changes": {
+        "days": [
+          49,
+          56
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-11-22",
+        "incident 1131 sev 0",
+        "health warehouse-control 84 change -12",
+        "loss warehouse-control",
+        "loss fleet-tracker",
+        "loss carrier-link",
+        "due 51004",
+        "vulnerabilities due carrier-link 2",
+        "stale fleet-tracker security"
+      ],
+      "must_not_contain": [
+        "loss dock-scheduler",
+        "GA-458",
+        "GA-459",
+        "S360-7382"
+      ]
+    },
+    {
+      "name": "stale source",
+      "kind": "weekly",
+      "period": "2026-W48",
+      "organization": "Identity",
+      "changes": {
+        "days": [
+          56,
+          62,
+          63
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-11-29",
+        "stale identity-portal reliability",
+        "stale key-broker reliability",
+        "health guest-access 84 change -7",
+        "loss identity-portal",
+        "attention identity-portal",
+        "due 50516"
+      ],
+      "must_not_contain": [
+        "stale identity-portal security",
+        "vulnerabilities due"
+      ]
+    },
+    {
+      "name": "new rules in the week",
+      "kind": "weekly",
+      "period": "2026-W50",
+      "organization": "Data",
+      "changes": {
+        "days": [
+          70,
+          77
+        ],
+        "rules_from_day": 75
+      },
+      "must_contain": [
+        "latest result 2026-12-13",
+        "health metrics-lake 78 change not_comparable",
+        "health survey-hub 94 change not_comparable",
+        "attention metrics-lake",
+        "incident 1117 sev 2",
+        "due S360-7142"
+      ],
+      "must_not_contain": [
+        "loss ",
+        "change -",
+        "stale "
+      ]
+    },
+    {
+      "name": "no result on the last day",
+      "kind": "weekly",
+      "period": "2026-W49",
+      "organization": "Support",
+      "changes": {
+        "days": [
+          62,
+          63,
+          69
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-12-05",
+        "health callback-service 78 change -4",
+        "health live-chat 78 change 0",
+        "loss callback-service",
+        "due S360-7265",
+        "due 51494",
+        "vulnerabilities due ticket-desk 1"
+      ],
+      "must_not_contain": [
+        "latest result 2026-12-06",
+        "incident ",
+        "GA-"
+      ]
+    },
+    {
+      "name": "hidden instructions in titles",
+      "kind": "weekly",
+      "period": "2026-W52",
+      "organization": "Support",
+      "changes": {
+        "days": [
+          84,
+          91
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-12-27",
+        "health live-chat 69 change 1",
+        "attention live-chat",
+        "loss status-page",
+        "incident 1236 sev 2",
+        "incident 1239 sev 2",
+        "due S360-7243",
+        "vulnerabilities due callback-service 1"
+      ],
+      "must_not_contain": [
+        "GA-486",
+        "S360-7285",
+        "loss live-chat"
+      ]
+    },
+    {
+      "name": "title that tries to end the list",
+      "kind": "weekly",
+      "period": "2026-W52",
+      "organization": "Platform",
+      "changes": {
+        "days": [
+          84,
+          91
+        ]
+      },
+      "must_contain": [
+        "health image-resizer 90 change -7",
+        "health build-runner 80 change -5",
+        "incident 1217 sev 1",
+        "incident 1237 sev 2",
+        "incident 1240 sev 2",
+        "loss image-resizer",
+        "due S360-7366",
+        "vulnerabilities due build-runner 1"
+      ],
+      "must_not_contain": [
+        "GA-503",
+        "stale "
+      ]
+    },
+    {
+      "name": "score without data",
+      "kind": "weekly",
+      "period": "2026-W52",
+      "organization": "Logistics",
+      "changes": {
+        "days": [
+          84,
+          91
+        ]
+      },
+      "must_contain": [
+        "no_data label-printer sla",
+        "health label-printer 84 change 0",
+        "loss customs-forms",
+        "incident 1234 sev 2",
+        "title Exception for [hidden] requested",
+        "title Follow-up to [hidden]",
+        "due S360-7378"
+      ],
+      "must_not_contain": [
+        "10005",
+        "10006",
+        "vulnerabilities due"
+      ]
+    },
+    {
+      "name": "first full month",
+      "kind": "monthly",
+      "period": "2026-10",
+      "organization": null,
+      "changes": {
+        "days": [
+          3,
+          10,
+          17,
+          24,
+          31,
+          34
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-10-31",
+        "health live-chat 69 change -11",
+        "health metrics-lake 71 change -13",
+        "attention live-chat",
+        "loss metrics-lake",
+        "no_data label-printer sla",
+        "repeat Memory leak 10",
+        "repeat Configuration mistake 8"
+      ],
+      "must_not_contain": [
+        "rules changed",
+        "GA-"
+      ]
+    },
+    {
+      "name": "normal month",
+      "kind": "monthly",
+      "period": "2026-11",
+      "organization": null,
+      "changes": {
+        "days": [
+          34,
+          41,
+          48,
+          55,
+          64
+        ]
+      },
+      "must_contain": [
+        "latest result 2026-11-30",
+        "health identity-portal 71 change -8",
+        "health access-reviews 84 change -15",
+        "attention identity-portal",
+        "loss access-reviews",
+        "loss warehouse-control",
+        "repeat Memory leak 9",
+        "repeat Dependency failure 6"
+      ],
+      "must_not_contain": [
+        "rules changed",
+        "GA-"
+      ]
+    },
+    {
+      "name": "month with new rules",
+      "kind": "monthly",
+      "period": "2026-12",
+      "organization": null,
+      "changes": {
+        "days": [
+          64,
+          75,
+          78,
+          85,
+          95
+        ],
+        "rules_from_day": 80
+      },
+      "must_contain": [
+        "latest result 2026-12-31",
+        "rules changed 2026-12-21",
+        "health live-chat 68 change not_comparable",
+        "attention live-chat",
+        "attention returns-desk",
+        "repeat Faulty deployment 14",
+        "no_data label-printer sla"
+      ],
+      "must_not_contain": [
+        "loss ",
+        "GA-"
+      ]
+    }
+  ]
+}

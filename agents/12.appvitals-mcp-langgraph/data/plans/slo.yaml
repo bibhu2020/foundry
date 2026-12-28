@@ -1,0 +1,23 @@
+# The result of each SLO for each of the last 30 days
+source: slo
+version: 1
+server: http://127.0.0.1:8202/mcp
+schedule: hourly
+tool: get_slo_results
+arguments: {days: 30}
+ids_argument: slo_ids
+records_at: results
+next_page_at: next_cursor
+page_argument: cursor
+catalog_id_from: slo_id
+match: exact
+duplicate_key: [slo_id, day]
+kind: slo_day
+fields:
+  id: {from: result_id, convert: text}
+  slo_id: {from: slo_id, convert: text}
+  name: {from: name, convert: text}
+  target: {from: target, convert: share}
+  day: {from: day, convert: day}
+  good: {from: good_requests, convert: integer}
+  total: {from: total_requests, convert: integer}
