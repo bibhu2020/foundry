@@ -1365,6 +1365,8 @@ Each part is a program that prints lines such as `ok      Scores: 26,754 of 26,7
 
 `python -m evals.report` runs them all and writes `.results/report.md` with every target, result and number of cases. `python -m evals.report tests collecting scores` runs only the free ones.
 
+Each part is a program of its own, and the report takes the lines that it prints. A part that stops before its end counts as missed, with its last message. `reports` and `speed` run alone, because they measure time. `speed` needs the simulated servers and the backend, and says so if they aren't running.
+
 ### `expected.py`
 
 A second calculation of scores, figures and lost points, directly from `story.json` and the catalog. It imports **nothing** from `appvitals`, and is written from the plan's rules, not from `scoring.py`. Otherwise both would share the same mistake.
@@ -1397,7 +1399,7 @@ A second calculation of scores, figures and lost points, directly from `story.js
 
 `feedback.py` lists stars of 1 and 2, and reported scores with comments. It is the only program that shows comments.
 
-Pages, review and feedback are checked in a real browser with a script in the scratch folder, not in the project. The README lists the steps.
+Pages, review and feedback are checked in a real browser with a script in the scratch folder, not in the project. The README lists the steps, and the report says that no program checks them.
 
 ## 19. Tests (`tests/`)
 
@@ -1451,5 +1453,5 @@ Ask before step 0 (it changes Azure), before step 4 (it writes about 23,000 item
 | How six servers stop with Ctrl+C. In a small trial, stopping printed long error messages that mean nothing | 1 |
 | The fixed output structures `Texts` and `Draft` are accepted by the model. **Checked:** yes, both | 6, 7 |
 | How often the content filter refuses titles. **Measured:** never, in 7 requests with all 10 planted instructions | 6 |
-| AI texts of the 12 cases. **Measured twice:** the judge supports 187 of 214 sentences (87%), and 168 of 187 (90%) after clearer words for late requests and a rule against judgments. Both are below the target of 95%. Most of the rest are causes such as "is amber because SLA is 63", which the facts don't state in these words. In the second run, one report lost all 6 texts about causes, for an unknown reason. The review is there for such cases. **Accepted** for the first version on 27 December 2026 | 6 |
-| Cost of the reports. **Measured:** 0.30 and 0.39 US dollars a month. One set takes 2 to 3 minutes | 6 |
+| AI texts of the 12 cases. **Measured twice:** the judge supports 187 of 214 sentences (87%), and 168 of 187 (90%) after clearer words for late requests and a rule against judgments. Both are below the target of 95%. Most of the rest are causes such as "is amber because SLA is 63", which the facts don't state in these words. In the second run, one report lost all 6 texts about causes, for an unknown reason. The review is there for such cases. The 90% was **accepted** for the first version on 27 December 2026. The full run of step 8, with the same prompts, had 179 of 203 (88%), and no text was left out | 6 |
+| Cost of the reports. **Measured:** 0.30, 0.39 and 0.34 US dollars a month. One set takes 2 to 3 minutes | 6 |

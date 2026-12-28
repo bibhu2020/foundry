@@ -105,4 +105,8 @@ async def run() -> bool:
 
 
 if __name__ == "__main__":
-    sys.exit(0 if asyncio.run(run()) else 1)
+    try:
+        all_met = asyncio.run(run())
+    except httpx.ConnectError:
+        sys.exit("Start the simulated servers and the backend first.")
+    sys.exit(0 if all_met else 1)
